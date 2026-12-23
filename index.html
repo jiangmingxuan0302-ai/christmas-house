@@ -1051,7 +1051,7 @@ const colliders = [
 const state = {
   mode: 'tour',            // tour | free | fly
   yaw: Math.PI, pitch: -.05,
-  pos: new THREE.Vector3(-13, 5.6, 15),
+  pos: new THREE.Vector3(11.5, 6.8, 18),
   keys: new Set(),
   joy: { x: 0, y: 0 },
   dragging: false,
@@ -1062,17 +1062,17 @@ const state = {
 const EYE = 1.62;
 
 const tourPts = [
-  new THREE.Vector3(-15.5, 6.4, 17),
-  new THREE.Vector3(-8.5, 3.5, 11.5),
-  new THREE.Vector3(-2.2, 2.0, 8.6),
+  new THREE.Vector3(11.5, 6.8, 18),
+  new THREE.Vector3(7.6, 4.2, 13),
+  new THREE.Vector3(3.2, 2.4, 9),
   new THREE.Vector3(0, 1.75, 5.4),
   new THREE.Vector3(0, 1.66, 1.9),
   new THREE.Vector3(.9, 1.62, .3),
   new THREE.Vector3(2.4, 1.55, .1),
   new THREE.Vector3(-.4, 1.6, -.1),
   new THREE.Vector3(0, 1.7, 3.4),
-  new THREE.Vector3(-6, 3.4, 10.5),
-  new THREE.Vector3(-14.5, 6.0, 16)
+  new THREE.Vector3(5.5, 3.8, 11.5),
+  new THREE.Vector3(10.5, 6.2, 17)
 ].map(p => p.clone());
 const tourLook = [
   new THREE.Vector3(0, 3.2, 0),
@@ -1212,7 +1212,7 @@ function isIndoor() {
 }
 btnEnter.addEventListener('click', () => {
   if (isIndoor()) {
-    flyTo(new THREE.Vector3(-8.5, 3.4, 14.5), new THREE.Vector3(0, 3.3, 0), 2.6);
+    flyTo(new THREE.Vector3(7.8, 3.8, 14.5), new THREE.Vector3(0, 3.3, 0), 2.6);
   } else {
     flyTo(new THREE.Vector3(0, EYE, 2.7), new THREE.Vector3(1.2, 1.55, -1.8), 2.8);
   }
@@ -1413,7 +1413,9 @@ renderer.compile?.(scene, camera);
 animate();
 
 setTimeout(() => {
-  document.getElementById('loading').classList.add('hide');
+  const l = document.getElementById('loading');
+  l.classList.add('hide');
+  setTimeout(() => { l.style.display = 'none'; }, 1200);
   btnTour.classList.add('on');
   btnTour.textContent = '停止漫游';
 }, 900);
