@@ -138,11 +138,34 @@ body.touch #hintline{display:none}
   backdrop-filter:blur(8px);transition:.2s;font-family:inherit;letter-spacing:.03em}
 #zones button:hover{background:rgba(255,214,150,.16);border-color:rgba(255,214,150,.45);color:#fff6e8}
 #zones button.on{background:rgba(255,214,150,.22);border-color:rgba(255,214,150,.55);color:#fff8ec}
-#sitmsg{position:fixed;left:50%;bottom:26px;transform:translate(-50%,8px);z-index:35;
-  padding:8px 14px;border-radius:999px;font-size:11.5px;letter-spacing:.06em;
-  color:#3b2c1b;background:rgba(246,232,205,.9);border:1px solid rgba(140,105,60,.35);
-  box-shadow:0 8px 22px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:.3s}
-#sitmsg.on{opacity:1;transform:translate(-50%,0)}
+#sitmsg{position:fixed;right:22px;bottom:104px;z-index:41;
+  padding:8px 12px 8px 14px;border-radius:999px;font-size:11.5px;letter-spacing:.05em;
+  color:#3b2c1b;background:rgba(246,232,205,.94);border:1px solid rgba(140,105,60,.35);
+  box-shadow:0 10px 26px rgba(0,0,0,.45);opacity:0;pointer-events:none;
+  transform:translate(0,10px);transition:.3s}
+#sitmsg.on{opacity:1;transform:none;pointer-events:auto}
+#sitmsg b{font-weight:600;letter-spacing:.04em}
+#bstand{appearance:none;border:0;margin-left:9px;padding:3px 11px;border-radius:999px;
+  background:#3b2c1b;color:#f8ecd4;font:inherit;font-size:11px;letter-spacing:.05em;cursor:pointer;transition:.2s}
+#bstand:hover{background:#5b4429;color:#fff8ea}
+#bback{position:fixed;left:50%;bottom:66px;transform:translate(-50%,8px);z-index:36;
+  padding:7px 15px;border-radius:999px;font-size:11.5px;letter-spacing:.06em;cursor:pointer;
+  color:#f4e6cd;background:rgba(18,15,12,.55);border:1px solid rgba(255,222,175,.28);
+  backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:.35s;font-family:inherit}
+#bback.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#bback:hover{background:rgba(255,214,150,.18);color:#fff8ec}
+/* 终极大彩蛋：圣诞快乐 */
+#finale{position:fixed;inset:0;z-index:44;display:grid;place-items:center;
+  pointer-events:none;opacity:0;transition:opacity .7s ease;background:radial-gradient(ellipse at 50% 46%,rgba(255,186,110,.16),rgba(255,150,80,.06) 42%,rgba(0,0,0,0) 68%)}
+#finale.on{opacity:1}
+#finale .fwrap{text-align:center;transform:scale(.96);transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}
+#finale.on .fwrap{transform:scale(1)}
+#finale .zh{font-family:"Songti SC","STSong","Kaiti SC",serif;font-size:clamp(36px,7.2vw,92px);
+  letter-spacing:.2em;color:#fff4da;text-shadow:0 0 24px rgba(255,198,124,.9),0 0 72px rgba(255,148,66,.55)}
+#finale .zh span{display:inline-block;opacity:0;transform:translateY(16px);transition:opacity .9s,transform .9s}
+#finale.on .zh span{opacity:1;transform:none}
+#finale .en{margin-top:16px;font-size:10.5px;letter-spacing:.46em;color:rgba(255,230,192,.72);opacity:0;transition:opacity 1s .5s}
+#finale.on .en{opacity:1}
 .splat{position:fixed;z-index:37;pointer-events:none;border-radius:50%;
   background:radial-gradient(circle at 42% 38%,rgba(255,255,255,.96) 0 26%,rgba(238,246,255,.82) 46%,rgba(214,231,250,.4) 68%,rgba(200,220,245,0) 100%);
   filter:blur(.4px);transition:opacity 1.5s ease,transform 1.5s ease}
@@ -183,6 +206,8 @@ body.touch #hintline{display:none}
     <button class="tool" id="bletter">读信</button>
     <button class="tool" id="bmood">氛围 · 温馨</button>
     <button class="tool" id="bmusic">♪ 音乐</button>
+    <button class="tool" id="bsanta">雪橇</button>
+    <button class="tool" id="bfinale">点亮全屋</button>
     <button class="tool" id="bfull">全屏</button>
   </div>
 </div>
@@ -196,7 +221,9 @@ body.touch #hintline{display:none}
 </div>
 <div id="fade"></div>
 <div id="snowfx"></div>
-<div id="sitmsg">已坐下 · 再点一次椅子或按 Esc 站起来</div>
+<div id="sitmsg"><b>已坐下</b> · W/A/S/D 走动 · Esc 起身<button id="bstand">站起来</button></div>
+<div id="bback">← 返回走动</div>
+<div id="finale"><div class="fwrap"><div class="zh"></div><div class="en">MERRY CHRISTMAS</div></div></div>
 <input id="who" value="亲爱的你" spellcheck="false" maxlength="12" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0">
 
 <div id="tip"></div>
@@ -818,22 +845,25 @@ for (let i = -2; i <= 2; i++) box(W, 0.26, 0.26, M.beam, 0, H - 0.15, i * (D / 5
 /* 窗户（框 + 玻璃 + 窗台 + 窗帘） */
 /* 每扇窗的雾气层（v21：所有窗户都能哈气、擦除、涂鸦） */
 const FOGS = [];
-function makeFogLayer(g, w, h) {
-  const cw = 320, ch = Math.max(120, Math.round(320 * h / w));
+function makeFogLayer(g, w, h, inward, glass) {
+  const cw = 384, ch = Math.max(96, Math.round(384 * h / w));
   const [c, x] = cv(cw, ch);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  // 雾面严格等于整块玻璃尺寸，贴在玻璃靠室内一侧 1.2mm，正面朝屋里
   const mat = new THREE.MeshBasicMaterial({
-    map: tex, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide
+    map: tex, transparent: true, opacity: 1, depthWrite: false, side: THREE.FrontSide
   });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(w * .97, h * .97), mat);
-  plane.position.z = -.05;
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(w * .995, h * .995), mat);
+  plane.position.z = inward * .0012;
+  plane.rotation.y = inward > 0 ? 0 : Math.PI;
+  plane.renderOrder = 3;
   g.add(plane);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
     new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
-  hit.position.z = -.06;
+  hit.position.z = inward * .0016;
   g.add(hit);
-  const fw = { g, w, h, cw, ch, c, x, tex, mat, plane, hit, on: false, t: 0, op: 0, lastTap: 0 };
+  const fw = { g, w, h, cw, ch, c, x, tex, mat, plane, hit, glass, inward, on: false, t: 0, op: 0, lastTap: 0 };
   hit.userData.fw = fw;
   FOGS.push(fw);
   return fw;
@@ -841,6 +871,10 @@ function makeFogLayer(g, w, h) {
 function windowUnit(cx, cy, cz, w, h, rotY) {
   const g = group(cx, cy, cz);
   g.rotation.y = rotY;
+  // inward 必须用「局部坐标」判断屋内侧：前后墙的室内都在局部 -z，左右墙的室内都在局部 +z
+  // （之前用世界坐标判断，导致后墙窗的雾层/窗台/窗帘全跑到室外，玻璃上只剩一条错位的白边）
+  const inward = Math.abs(Math.abs(rotY) - Math.PI / 2) < .01 ? 1 : -1;
+  const out = -inward;
   const fm = M.woodLight;
   // 外框
   box(w + .16, .12, .16, fm, 0, h / 2 + .06, 0, g);
@@ -853,20 +887,20 @@ function windowUnit(cx, cy, cz, w, h, rotY) {
   // 玻璃
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.glass);
   gl.position.z = 0; g.add(gl);
-  // 窗台
-  box(w + .5, .1, .42, M.woodLight, 0, -h / 2 - .12, .16, g);
-  // 雪（外侧）
-  const sn = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .06, .3), M.snow);
-  sn.position.set(0, -h / 2 - .1, -.16); g.add(sn);
+  // 室内窗台（深木色，贴近窗框，别再出现一条白板）
+  box(w + .34, .07, .26, M.wood, 0, -h / 2 - .095, inward * .13, g);
+  // 窗外积雪（贴在外侧窗台，别跑到屋里）
+  const sn = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .06, .22), M.snow);
+  sn.position.set(0, -h / 2 - .075, out * .21); g.add(sn);
   // 窗帘
   const cm = M.fabricCream;
   const cur1 = new THREE.Mesh(new THREE.CylinderGeometry(.05, .09, h * 1.25, 8, 1, true), cm);
-  cur1.position.set(-w / 2 - .16, -h * .08, .22); cur1.castShadow = true; g.add(cur1);
+  cur1.position.set(-w / 2 - .16, -h * .08, inward * .22); cur1.castShadow = true; g.add(cur1);
   const cur2 = cur1.clone(); cur2.position.x = w / 2 + .16; g.add(cur2);
   // 窗帘杆
-  const rod = cyl(.03, .03, w + .9, 8, M.brass, 0, h / 2 + .3, .22, g);
+  const rod = cyl(.03, .03, w + .9, 8, M.brass, 0, h / 2 + .3, inward * .22, g);
   rod.rotation.z = Math.PI / 2;
-  makeFogLayer(g, w, h);
+  makeFogLayer(g, w, h, inward, gl);
   return g;
 }
 windowUnit(-4.1, 2.0, D / 2 - WALL - 0.01, 2.45, 1.86, 0);
@@ -1161,6 +1195,8 @@ const tableG = group(-3.75, 0, -1.0);
   const mug = cyl(.075, .065, .12, 14, std({ color: 0xf1e7d6, roughness: .35 }), .3, .68, .5, tableG);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(.05, .014, 6, 12), std({ color: 0xf1e7d6, roughness: .35 }));
   handle.position.set(.38, .68, .5); handle.rotation.y = Math.PI / 2; tableG.add(handle);
+  // 这只旧杯子会和托盘上的可可重叠，退场（托盘上那只才是可点的那杯）
+  mug.visible = false; handle.visible = false;
   const steamM = new THREE.MeshBasicMaterial({ color: 0xdfe8f5, transparent: true, opacity: .16 });
   // 书
   const bk = box(.34, .05, .46, std({ color: 0x7a2f2f, roughness: .85 }), -.28, .62, -.35, tableG);
@@ -1988,11 +2024,11 @@ const aoTex = (() => {
 const AO = new THREE.MeshBasicMaterial({
   map: aoTex, transparent: true, opacity: .5, depthWrite: false, color: 0x000000
 });
-function aoDecal(w, d, x, z, op = .5) {
+function aoDecal(w, d, x, z, op = .5, y = .022) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), AO.clone());
   m.material.opacity = op;
   m.rotation.x = -Math.PI / 2;
-  m.position.set(x, .022, z);
+  m.position.set(x, y, z);
   m.renderOrder = 2;
   scene.add(m);
   return m;
@@ -2035,28 +2071,29 @@ halo(-4.1, 3.66, D / 2 + 5.3, 2.2, 0xffb46a, .5);
 halo(4.4, 3.66, D / 2 + 5.7, 2.2, 0xffb46a, .5);
 halo(5.15, 1.5, -4.25, 3.6, 0xffb877, .26);
 
-/* 热可可 + 饼干 */
-const cocoaG = group(-3.85, 0, -.35);
+/* 热可可 + 饼干（改成摆在茶几面上的一只木托盘，彻底解决圆盘/杯子扎进桌面的穿模） */
+const cocoaG = group(-3.85, 0, -.42);
 {
-  cyl(.44, .44, .045, 22, M.wood, 0, .6, 0, cocoaG);
-  cyl(.45, .45, .012, 22, M.woodDark, 0, .575, 0, cocoaG);
-  for (let i = 0; i < 3; i++) {
-    const a = i / 3 * 6.283 + .4;
-    const lg = cyl(.022, .028, .58, 7, M.woodDark, Math.cos(a) * .3, .29, Math.sin(a) * .3, cocoaG);
-    lg.rotation.z = Math.cos(a) * .07; lg.rotation.x = -Math.sin(a) * .07;
-  }
-  cyl(.19, .21, .03, 18, std({ color: 0x3a2b1f, roughness: .8 }), 0, .012, 0, cocoaG);
+  const TOP = .612;          // 茶几台面（.56 + .05 厚）
+  const TRAY = .045;         // 托盘厚
+  const TY = TOP + TRAY;     // 托盘上表面 ≈ .657
+  // 托盘 + 一圈深色围边
+  cyl(.44, .44, TRAY, 22, M.wood, 0, TOP + TRAY / 2, 0, cocoaG);
+  cyl(.455, .455, .012, 22, M.woodDark, 0, TOP + .01, 0, cocoaG);
+  // 杯垫 + 杯 + 把手（全部落在托盘里，不再压到边缘）
+  cyl(.105, .11, .012, 20, std({ color: 0xece2cd, roughness: .42 }), -.16, TY + .006, .04, cocoaG);
   const mugM = std({ color: 0xf3e9d8, roughness: .32 });
-  cyl(.075, .066, .125, 16, mugM, -.18, .69, .06, cocoaG);
+  cyl(.075, .066, .125, 16, mugM, -.16, TY + .012 + .0625, .04, cocoaG);
   const hd = new THREE.Mesh(new THREE.TorusGeometry(.055, .016, 6, 12), mugM);
-  hd.position.set(-.11, .695, .06); hd.rotation.y = Math.PI / 2; cocoaG.add(hd);
-  cyl(.087, .087, .012, 16, std({ color: 0x5b3a24, roughness: .5 }), -.2, .762, .06, cocoaG);
+  hd.position.set(-.085, TY + .075, .04); hd.rotation.y = Math.PI / 2; cocoaG.add(hd);
+  // 可可液面：在杯口里面一点，略低于杯沿
+  cyl(.066, .066, .008, 18, std({ color: 0x5b3a24, roughness: .32 }), -.16, TY + .012 + .121, .04, cocoaG);
   const [sc2, sx2] = cv(64, 64);
   const gg = sx2.createRadialGradient(32, 32, 2, 32, 32, 30);
   gg.addColorStop(0, 'rgba(255,255,255,.55)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
   sx2.fillStyle = gg; sx2.fillRect(0, 0, 64, 64);
   const stx = new THREE.CanvasTexture(sc2);
-  const steamG = group(-.2, .8, .06);
+  const steamG = group(-.18, TY + .17, .04);
   for (let i = 0; i < 3; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stx, transparent: true, opacity: 0, depthWrite: false }));
     sp.scale.setScalar(.2);
@@ -2073,10 +2110,10 @@ const cocoaG = group(-3.85, 0, -.35);
   })(), 1, 1);
   const ck = std({ map: ckTex, roughness: .85 });
   cocoaG.userData.cookies = [];
-  for (let i = 0; i < 3; i++) {
-    const c = cyl(.045, .045, .015, 14, ck, [.2, .34, .06][i], .632, [.04, -.12, -.2][i], cocoaG);
+  [[.19, .04], [.26, -.11], [.10, -.17]].forEach(([cx2, cz2]) => {
+    const c = cyl(.045, .045, .015, 14, ck, cx2, TY + .01, cz2, cocoaG);
     cocoaG.userData.cookies.push(c);
-  }
+  });
 }
 shadowAll(cocoaG);
 hot(cocoaG, '热可可与饼干', 'cocoa');
@@ -2140,26 +2177,7 @@ shadowAll(sideboardG);
 addCol(6.9, .4, .8, 2.6);
 hot(sideboardG, '留声机 · 换一首', 'music');
 
-/* 窗边哈气 */
-const fogTex = (() => {
-  const [c, x] = cv(256, 192);
-  const g = x.createRadialGradient(128, 96, 10, 128, 96, 118);
-  g.addColorStop(0, 'rgba(255,255,255,.78)');
-  g.addColorStop(.58, 'rgba(240,246,255,.34)');
-  g.addColorStop(1, 'rgba(230,240,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 192);
-  return new THREE.CanvasTexture(c);
-})();
-const fogPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6),
-  new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, opacity: 0, depthWrite: false }));
-fogPlane.position.set(-4.1, 2.0, D / 2 - WALL - .07);
-fogPlane.rotation.y = Math.PI;
-scene.add(fogPlane);
-const fogHit = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
-fogHit.position.set(-4.1, 2.0, D / 2 - WALL - .09);
-fogHit.rotation.y = Math.PI;
-scene.add(fogHit);
-hot(fogHit, '窗前 · 哈口气', 'window');
+/* 窗边哈气：全部由 windowUnit 内的 FOGS 承担（旧的单窗雾面已彻底移除） */
 
 /* 分散礼物 */
 gifts.push(gift(-5.2, 1.1, .5, .38, .44, .4, scene, 2));
@@ -2311,15 +2329,25 @@ GF.forEach((s, i) => {
   box(s.w + .035, .06, s.d + .035, std({ color: lidC, roughness: .5 }), 0, s.h + .028, 0, g);
   const rib = group(0, 0, 0, g);
   const rm = std({ color: s.r, roughness: .38, metalness: .3 });
-  box(.055, s.h + .09, s.d + .02, rm, 0, s.h / 2 + .04, 0, rib);
-  box(s.w + .02, s.h + .09, .055, rm, 0, s.h / 2 + .04, 0, rib);
+  // 丝带从地面开始包，不再插进地板
+  box(.055, s.h + .07, s.d + .02, rm, 0, s.h / 2 + .035, 0, rib);
+  box(s.w + .02, s.h + .07, .055, rm, 0, s.h / 2 + .035, 0, rib);
   if (s.bow) for (const sx of [-1, 1]) {
     const bow = new THREE.Mesh(new THREE.TorusGeometry(.07, .022, 6, 12), rm);
     bow.position.set(sx * .07, s.h + .1, 0);
     bow.rotation.y = Math.PI / 2; bow.rotation.z = sx * .55;
     rib.add(bow);
+  } else {
+    // 没有大蝴蝶结的盒子也要有结 + 两条垂带
+    const knot = new THREE.Mesh(new THREE.TorusGeometry(.035, .016, 6, 12), rm);
+    knot.position.set(0, s.h + .085, 0); knot.rotation.x = Math.PI / 2; rib.add(knot);
+    for (const sx of [-1, 1]) {
+      const tail = box(.045, .28, .012, rm, sx * .05, s.h - .06, s.d / 2 + .012, rib, false, false);
+      tail.rotation.z = sx * .22;
+    }
   }
   shadowAll(g);
+  aoDecal(s.w * 1.75, s.d * 1.75, s.x, s.z, .42, .006);
   const hb = new THREE.Mesh(new THREE.BoxGeometry(s.w + .18, s.h + .22, s.d + .18),
     new THREE.MeshBasicMaterial({ visible: false }));
   hb.position.y = s.h / 2 + .02;
@@ -2377,7 +2405,7 @@ function cookieTex(bites) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const cookiePlate = group(-1.05, .862, .36, dining);
+const cookiePlate = group(-1.05, .855, .36, dining);
 cyl(.25, .225, .02, 26, std({ color: 0xf7f0e0, roughness: .26 }), 0, 0, 0, cookiePlate);
 cyl(.205, .205, .005, 26, std({ color: 0xe9dfc9, roughness: .55 }), 0, .013, 0, cookiePlate);
 const COOKIES = [];
@@ -2389,7 +2417,7 @@ const COOKIES = [];
   const m = new THREE.Mesh(new THREE.PlaneGeometry(.165, .165), mat);
   m.rotation.x = -Math.PI / 2;
   m.rotation.z = rnd(0, 6.283);
-  m.position.set(cx, .018, cz);
+  m.position.set(cx, .023, cz);
   cookiePlate.add(m);
   COOKIES.push({ m, bites: 0 });
 });
@@ -2426,7 +2454,7 @@ function spawnCrumbs(pos, n) {
 }
 
 /* ---- 热可可：勺子 + 波纹 ---- */
-const cocoaStir = group(-.18, .762, .06, cocoaG);
+const cocoaStir = group(-.16, .80, .04, cocoaG);
 {
   const sp = cyl(.006, .006, .26, 6, M.brass, .045, .02, 0, cocoaStir);
   sp.rotation.z = .34;
@@ -2438,7 +2466,7 @@ for (let i = 0; i < 3; i++) {
   const r = new THREE.Mesh(new THREE.TorusGeometry(.05, .0025, 5, 26),
     new THREE.MeshBasicMaterial({ color: 0xf4e3c6, transparent: true, opacity: 0, depthWrite: false }));
   r.rotation.x = Math.PI / 2;
-  r.position.set(-.18, .776, .06);
+  r.position.set(-.16, .793, .04);
   cocoaG.add(r);
   COCOA_RINGS.push({ m: r, t: -1 });
 }
@@ -2518,17 +2546,21 @@ function hangOrnament(pos) {
     std({ color: pick([0xc0392b, 0xd4a448, 0x2f6b4a, 0x8e2f4a]), roughness: .18, metalness: .9 }));
   ball.position.copy(pos);
   scene.add(ball);
-  const a = rnd(0, 6.283), r = rnd(.7, 1.1), y = rnd(1.1, 2.6);
+  // 挂在树冠表面（越往上半径越小），确保看得见、不埋进树里
+  const a = rnd(0, 6.283), y = rnd(1.5, 3.3);
+  const r = Math.max(.35, 2.15 * (1 - y / 4.7) + .18);
   const target = new THREE.Vector3(
     treeG.position.x + Math.cos(a) * r, y, treeG.position.z + Math.sin(a) * r);
-  FX.fly.push({ m: ball, from: pos.clone(), to: target, t: 0, dur: .75, kind: 'orn' });
+  FX.fly.push({ m: ball, from: pos.clone(), to: target, t: 0, dur: 1.05, kind: 'orn' });
   warmFlash(target.x, target.y, target.z, 3, .7);
 }
 function popPlush(pos) {
   const b = plushProto.clone(true);
   b.visible = true;
-  b.position.copy(pos);
-  b.scale.setScalar(.25);
+  // 落点：从盒子正前方（朝屋里 +z）让开 .95，且抬高一点落下，绝不和礼盒互相穿模
+  const dropZ = Math.max(pos.z + .95, -1.05);
+  b.position.set(pos.x, .72, dropZ);
+  b.scale.setScalar(.3);
   scene.add(b);
   hot(b, '小熊 · 抱一下', 'plush');
   FX.plush.push({ b, t: 0, done: false });
@@ -2811,6 +2843,8 @@ function updateV20(dt, t) {
     f.m.position.lerpVectors(f.from, f.to, easeIO(k));
     f.m.position.y += Math.sin(k * Math.PI) * .5;
     f.m.scale.setScalar(1 + Math.sin(k * Math.PI) * .4);
+    // 拖尾：一路上掉一点点光
+    if (Math.random() < dt * 22) burst(f.m.position.x, f.m.position.y, f.m.position.z, 2, 0xffe6b0, .35, .2, .9);
     if (k >= 1) {
       scene.remove(f.m);
       const local = treeG.worldToLocal(f.to.clone());
@@ -2818,7 +2852,9 @@ function updateV20(dt, t) {
       f.m.scale.setScalar(1);
       treeG.add(f.m);
       ornList.push(f.m);
-      burst(f.to.x, f.to.y, f.to.z, 12, 0xffe6b0, .6, .3, .6);
+      burst(f.to.x, f.to.y, f.to.z, 16, 0xffe6b0, .6, .3, .7);
+      warmFlash(f.to.x, f.to.y, f.to.z, 2.4, .6);
+      sChime && sChime(true);
       FX.fly.splice(i, 1);
     }
   }
@@ -3436,14 +3472,8 @@ function reward(wp) {
     sPop(); sThud();
     bubble(pick(REWARD_TEXT.firework));
   } else if (kind === 'plush') {
-    const b = plushProto.clone(true);
-    b.visible = true;
-    b.position.set(wp.x, wp.y + .02, wp.z);
-    b.rotation.y = Math.random() * 6.28;
-    b.userData.pop = 0;
-    scene.add(b);
-    hot(b, '小熊 · 抱一下', 'plush');
-    plushes.push(b);
+    // 从盒子前方落地（不留在盒子里，避免“只露一个熊头”的穿模）
+    popPlush(wp.clone().setY(.06));
     sPop();
     bubble(REWARD_TEXT.plush[0]);
   } else if (kind === 'note') {
@@ -3469,14 +3499,12 @@ function reward(wp) {
   }
 }
 const plushes = [];
-function addOrnament() {
-  const m = std({ color: pick([0xd94b3f, 0xe8c07a, 0x9c2b3a, 0x2f6b4a]), roughness: .2, metalness: .55 });
-  const b = new THREE.Mesh(new THREE.SphereGeometry(.075, 12, 10), m);
-  const a = Math.random() * 6.28, r = rnd(.8, 1.5);
-  b.position.set(Math.cos(a) * r, rnd(1.3, 3.2), Math.sin(a) * r);
-  b.castShadow = false;
-  treeG.add(b);
-  burst(b.position.x + treeG.position.x, b.position.y, b.position.z + treeG.position.z, 18, 0xffe2b0, .8, .5, .7);
+function addOrnament(startPos) {
+  // 统一走“从盒子飞向树梢、挂稳”的动画（addOrnament 不再瞬间出现）
+  const from = startPos && startPos.isVector3
+    ? startPos.clone()
+    : new THREE.Vector3(treeG.position.x + rnd(-.6, .6), 1.05, treeG.position.z + 1.15);
+  hangOrnament(from);
 }
 function openGift(rec) {
   if (!rec || rec.opened || rec.busy) return;
@@ -3548,7 +3576,7 @@ function doAction(act, obj) {
       if (r2) openGift2(r2); else openGift(recOf.get(obj));
       break;
     }
-    case 'cookie': bitePlate(); break;
+    case 'cookie': focusOn('cookie'); bitePlate(); break;
     case 'sit': toggleSeat(obj); break;
     case 'diary':
       showNote('壁炉上的日记', pick([
@@ -3560,6 +3588,7 @@ function doAction(act, obj) {
       sRustle();
       break;
     case 'cocoa': {
+      focusOn('cocoa');
       stirCocoa();
       sThud();
       if (cocoaG.userData.steam) cocoaG.userData.steam.visible = true;
@@ -3751,13 +3780,7 @@ const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3();
    v21 · 窗户哈气涂鸦 / 留声机联动 / 户外彩灯 / 圣诞老人雪橇 / 户外层次
    ===================================================================== */
 
-/* ---------- 1. 停用旧的单窗雾面，改由 FOGS 统一接管 ---------- */
-fogPlane.visible = false;
-fogHit.visible = false;
-{
-  const i = IHOT.indexOf(fogHit);
-  if (i >= 0) IHOT.splice(i, 1);
-}
+/* ---------- 1. 窗户雾面：由 FOGS 统一接管（旧叠加层已删除） ---------- */
 const FOG_KEEP = 10.5;      // 涂鸦/擦痕保留时长（秒）
 const FOG_REACH = 6.2;      // 能哈气的距离
 
@@ -3966,7 +3989,7 @@ function gramSparkle() {
 
 /* ---------- 3. 户外彩灯串（常亮 / 闪烁 / 关闭） ---------- */
 const LIGHT_MODES = ['常亮', '闪烁', '关闭'];
-const LIT = { mode: 0, t: 0 };
+const LIT = { mode: 0, t: 0, boost: 0 };   // mode 0=常亮（默认，极轻呼吸）
 function lightTex(color) {
   const [c, x] = cv(64, 64);
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -3979,31 +4002,39 @@ function lightTex(color) {
   return t;
 }
 const LIGHT_TEX = lightTex('rgba(255,190,120,.5)');
-function addString(pts, size) {
+function addString(pts, size, blend) {
+  const normal = blend === 'normal';
   const p = new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts),
     new THREE.PointsMaterial({
-      color: 0xffe2b2, size, map: LIGHT_TEX, transparent: true, opacity: .95,
-      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+      color: normal ? 0xffd9a0 : 0xffe2b2, size, map: LIGHT_TEX, transparent: true,
+      opacity: normal ? .98 : .95,
+      blending: normal ? THREE.NormalBlending : THREE.AdditiveBlending,
+      depthWrite: false, depthTest: true, sizeAttenuation: true
     }));
   scene.add(p);
-  const rec = { pts: p, base: size, ph: rnd(0, 6.28) };
+  const rec = { pts: p, base: size, ph: rnd(0, 6.28), normal };
   OUT_LIGHTS.push(rec);
   return rec;
 }
 {
-  // 栅栏灯串
+  // 栅栏灯串：只挂在有横栏的段落上（中间 |x|<3.4 是门口的缺口，不能悬空），
+  // 灯珠抬到上横栏（y=.74±.04，正面 z=9.63）之上、并整体推到横栏外侧 9.70，
+  // 保证整颗灯珠（半径≈.05）都露在木头外面，任何角度都不穿模
+  const zFace = D / 2 + 9.70;
   const pts = [];
-  for (let x = -7.2; x <= 7.2; x += .52) {
-    const sag = Math.sin((x + 7.2) / 14.4 * Math.PI * 4) * .05;
-    pts.push(new THREE.Vector3(x, .82 + sag, D / 2 + 9.55));
+  for (const s of [-1, 1]) {
+    for (let x = 3.55; x <= 13.9; x += .42) {
+      const sag = -Math.abs(Math.sin((x - 3.55) * 1.9)) * .045;
+      pts.push(new THREE.Vector3(s * x, .88 + sag, zFace));
+    }
   }
-  addString(pts, .085);
+  addString(pts, .15, 'normal');
   const pd = [];
-  for (const sx of [-1.62, 1.62]) {
-    for (let y = .5; y <= 3.1; y += .26) pd.push(new THREE.Vector3(sx, y, D / 2 + .16));
+  for (const sx of [-1.70, 1.70]) {
+    for (let y = .5; y <= 3.05; y += .26) pd.push(new THREE.Vector3(sx, y, D / 2 + .23));
   }
-  for (let x = -1.62; x <= 1.62; x += .28) pd.push(new THREE.Vector3(x, 3.22, D / 2 + .16));
-  addString(pd, .14);
+  for (let x = -1.70; x <= 1.70; x += .28) pd.push(new THREE.Vector3(x, 3.2, D / 2 + .23));
+  addString(pd, .13);
   // 山墙斜边灯串
   const gd = [];
   for (let k = 0; k <= 1; k += .045) {
@@ -4112,18 +4143,18 @@ function coneM(r, h, mat, x, y, z, parent, seg = 10) {
   m.position.set(x, y, z); m.castShadow = true;
   (parent || scene).add(m); return m;
 }
-const SANTA = { on: false, t: 0, dur: 15.5, next: 26, dropped: false, grp: null, curve: null };
+const SANTA = { on: false, t: 0, dur: 17, next: 13, dropped: false, grp: null, curve: null, dir: 1 };
 {
   const g = group(0, 26, -40);
   g.visible = false;
-  const red = std({ color: 0xb3231f, roughness: .62 });
-  const wood = std({ color: 0x6b2d1c, roughness: .8 });
-  const gold = std({ color: 0xd9a53f, roughness: .35, metalness: .8 });
-  const fur = std({ color: 0xf6f2ea, roughness: .95 });
-  const skin = std({ color: 0xf0c9a4, roughness: .8 });
-  const deer = std({ color: 0x6d4a32, roughness: .9 });
-  const deerDk = std({ color: 0x4b3222, roughness: .9 });
-  const antler = std({ color: 0xcdb894, roughness: .8 });
+  const red = std({ color: 0xc42a22, roughness: .58, emissive: 0x5a100c, emissiveIntensity: .8 });
+  const wood = std({ color: 0x7d3624, roughness: .78, emissive: 0x210b06, emissiveIntensity: .6 });
+  const gold = std({ color: 0xe8b455, roughness: .32, metalness: .8, emissive: 0x6a4409, emissiveIntensity: .55 });
+  const fur = std({ color: 0xfdf8f0, roughness: .92, emissive: 0x3a3630, emissiveIntensity: .5 });
+  const skin = std({ color: 0xf6d2ad, roughness: .8, emissive: 0x3a2417, emissiveIntensity: .45 });
+  const deer = std({ color: 0x8a5f40, roughness: .88, emissive: 0x241408, emissiveIntensity: .55 });
+  const deerDk = std({ color: 0x5d3d29, roughness: .9, emissive: 0x180d06, emissiveIntensity: .5 });
+  const antler = std({ color: 0xe2cfa8, roughness: .78, emissive: 0x33280f, emissiveIntensity: .5 });
   // 雪橇（本体在后方 +x 方向）
   const body = box(1.9, .62, 1.0, wood, 0, .72, 0, g);
   box(1.5, .2, .86, red, .06, 1.0, 0, g);
@@ -4162,16 +4193,36 @@ const SANTA = { on: false, t: 0, dur: 15.5, next: 26, dropped: false, grp: null,
   // 缰绳
   const reign = cyl(.012, .012, 2.4, 4, wood, -.9, 1.16, 0, g);
   reign.rotation.z = Math.PI / 2 - .06;
+  // 把模型旋到「驯鹿朝 +z」（模型里驯鹿在 -x，绕 y 转 +90° 后正好指 +z）
+  const inner = group(0, 0, 0, g);
+  inner.rotation.y = Math.PI / 2;
+  // 先把子节点快照出来再搬（直接 while 搬会把 inner 自己搬进 inner，留下一个不旋转的残件）
+  for (const c of g.children.slice()) if (c !== inner) inner.add(c);
+  // 暖光 + 金色光晕：夜里也能一眼看到
+  const pl = new THREE.PointLight(0xffc888, 2.6, 26, 2);
+  pl.position.set(0, 1.5, 0); g.add(pl);
+  const [gc2, gx2] = cv(128, 128);
+  const gg2 = gx2.createRadialGradient(64, 64, 2, 64, 64, 62);
+  gg2.addColorStop(0, 'rgba(255,238,196,.85)');
+  gg2.addColorStop(.45, 'rgba(255,196,120,.3)');
+  gg2.addColorStop(1, 'rgba(255,170,90,0)');
+  gx2.fillStyle = gg2; gx2.fillRect(0, 0, 128, 128);
+  const gt2 = new THREE.CanvasTexture(gc2); gt2.colorSpace = THREE.SRGBColorSpace;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: gt2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  }));
+  glow.scale.set(5.2, 5.2, 1); glow.position.set(0, 1.2, 0); g.add(glow);
   shadowAll(g, true, false);
   SANTA.grp = g;
 
+  // 飞行轨迹：压低压近，保证在院子里抬头就能整个看到（不再从画外飞过）
   const pts = [
-    new THREE.Vector3(-42, 22, -30), new THREE.Vector3(-30, 18, -18),
-    new THREE.Vector3(-17, 15.5, -9), new THREE.Vector3(-6, 14.2, -3.5),
-    new THREE.Vector3(4, 14.6, -0.5), new THREE.Vector3(15, 16.4, -4),
-    new THREE.Vector3(27, 19, -12), new THREE.Vector3(40, 23, -26)
+    new THREE.Vector3(-26, 13.6, -14), new THREE.Vector3(-17, 11.9, -6.5),
+    new THREE.Vector3(-8, 10.9, -.5), new THREE.Vector3(0, 10.6, 3.2),
+    new THREE.Vector3(8.5, 11.0, 2.6), new THREE.Vector3(15.5, 12.3, -2.5),
+    new THREE.Vector3(21, 14.2, -9)
   ];
-  SANTA.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .35);
+  SANTA.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .4);
 }
 const _sp1 = new THREE.Vector3(), _sp2 = new THREE.Vector3();
 function sBells() {
@@ -4250,8 +4301,11 @@ function updateV21(dt, t) {
     const outK = fw.t > FOG_KEEP ? Math.max(0, 1 - (fw.t - FOG_KEEP) / 2.4) : 1;
     fw.op = Math.max(fw.op * .98, inK * outK);
     fw.mat.opacity = fw.op * .82;
+    // 起雾时藏掉玻璃的高光斜线（只在雾里看窗外，更干净）
+    if (fw.glass) fw.glass.visible = fw.op < .06;
     if (outK <= 0) {
       fw.on = false; fw.plane.visible = false;
+      if (fw.glass) fw.glass.visible = true;
       fw.x.clearRect(0, 0, fw.cw, fw.ch);
       fw.tex.needsUpdate = true;
     }
@@ -4285,14 +4339,17 @@ function updateV21(dt, t) {
     }
   }
 
-  /* 彩灯三档 */
+  /* 彩灯三档（常亮 = 极轻呼吸，绝不闪眼） */
   LIT.t += dt;
+  LIT.boost += ((finaleOn ? 1 : 0) - LIT.boost) * Math.min(1, dt * 2.2);
+  const boost = LIT.boost || 0;
   for (const L of OUT_LIGHTS) {
     const m = L.pts.material;
     if (LIT.mode === 0) {
+      const br = 1 + Math.sin(t * 1.15 + L.ph) * .045;
       m.opacity = .95;
-      m.size = L.base;
-      m.color.setHex(0xffe2b2);
+      m.size = L.base * br * (1 + boost * .55);
+      m.color.setHex(boost > .02 ? 0xfff0d2 : 0xffe2b2);
     } else if (LIT.mode === 1) {
       const k = .55 + Math.sin(t * 2.4 + L.ph) * .3 + Math.sin(t * 6.1 + L.ph * 2) * .12;
       m.opacity = clamp(k, .18, 1);
@@ -4300,6 +4357,33 @@ function updateV21(dt, t) {
       m.color.setHex(0xffdcae);
     } else {
       m.opacity = .05;
+    }
+  }
+
+  /* 烟花：闪光扩散 + 火星抛撒（带重力与消散） */
+  for (let i = FW_FLASH.length - 1; i >= 0; i--) {
+    const f = FW_FLASH[i];
+    f.t += dt;
+    const k = Math.min(1, f.t / f.life);
+    f.sp.scale.setScalar(f.s * (.35 + k * 1.1));
+    f.sp.material.opacity = Math.max(0, 1 - k) * .9;
+    if (k >= 1) {
+      scene.remove(f.sp); f.sp.material.dispose();
+      FW_FLASH.splice(i, 1);
+    }
+  }
+  for (let i = FW_SPARKS.length - 1; i >= 0; i--) {
+    const s2 = FW_SPARKS[i];
+    s2.t += dt;
+    s2.v.y -= 4.2 * dt;
+    s2.v.multiplyScalar(1 - dt * .55);
+    s2.sp.position.addScaledVector(s2.v, dt);
+    const k = s2.t / s2.life;
+    s2.sp.material.opacity = Math.max(0, (1 - k) * .95);
+    s2.sp.scale.setScalar(Math.max(.05, s2.sc * (1 - k * .6)));
+    if (k >= 1) {
+      scene.remove(s2.sp); s2.sp.material.dispose();
+      FW_SPARKS.splice(i, 1);
     }
   }
 
@@ -4315,8 +4399,12 @@ function updateV21(dt, t) {
     _sp1.y += Math.sin(t * 1.6) * .45 + Math.sin(t * 3.1) * .12;
     _sp1.z += Math.sin(t * .9) * .6;
     SANTA.grp.position.copy(_sp1);
-    SANTA.grp.lookAt(_sp2.x, _sp2.y + Math.sin(t * 1.6) * .45, _sp2.z);
-    const near = clamp(1.18 - (SANTA.grp.position.z + 30) * .006, .9, 1.22);
+    // 朝向完全自己算（yaw 沿轨迹 + 轻微抬升/侧倾），不依赖 lookAt，避免出现竖起来的怪姿势
+    const _dx = _sp2.x - _sp1.x, _dz = _sp2.z - _sp1.z;
+    const _yaw = Math.atan2(_dx, _dz);
+    const _pit = -Math.atan2(_sp2.y - _sp1.y, Math.max(.001, Math.hypot(_dx, _dz))) * .55;
+    SANTA.grp.rotation.set(_pit, _yaw, Math.sin(t * 1.4) * .05);
+    const near = 1.35 + Math.sin(SANTA.t * Math.PI) * .12;
     SANTA.grp.scale.setScalar(near);
     // 金色星尘
     if (Math.random() < dt * 26) {
@@ -4352,6 +4440,120 @@ function updateV21(dt, t) {
     }
   }
 }
+
+/* ---------- 8. 坐姿退出（按钮 / 再点 / Esc / 走动） + 桌面特写 ---------- */
+const bstandEl = $('bstand'), bbackEl = $('bback');
+bstandEl.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); standUp(); });
+bbackEl.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); exitZoom(); });
+
+let zoomKind = null;
+const ZOOMS = {
+  // 饼干：盘子世界坐标 ≈ (3.10, .86, 2.91)｜机位抬高退后，整盘落在画面里且不穿桌子
+  cookie: { cam: [3.02, 1.62, 4.42], look: [3.10, .90, 2.95], back: [2.55, 4.15] },
+  // 热可可：小圆桌世界坐标 ≈ (-3.85, .6, -.35)
+  cocoa: { cam: [-3.18, 1.42, .88], look: [-3.90, .72, -.34], back: [-3.05, 1.15] }
+};
+function setBackBtn(on) {
+  bbackEl.classList.toggle('on', !!on);
+}
+function focusOn(kind) {
+  const z = ZOOMS[kind];
+  if (!z) return;
+  if (zoomKind === kind) { exitZoom(); return; }
+  zoomKind = kind;
+  if (state.seat) standUp(true);
+  flyTo(z.cam[0], z.cam[1], z.cam[2], z.look[0], z.look[1], z.look[2], .8);
+  setBackBtn(true);
+}
+function exitZoom() {
+  if (!zoomKind) return;
+  const z = ZOOMS[zoomKind];
+  zoomKind = null;
+  setBackBtn(false);
+  if (z) flyTo(z.back[0], EYE, z.back[1], z.look[0], .95, z.look[2], .75);
+}
+
+/* ---------- 9. 终极大彩蛋：全屋彩灯 + 烟花 + 圣诞快乐 ---------- */
+const finaleEl = $('finale');
+let finaleOn = false, finaleTimer = null;
+function buildFinaleText() {
+  const zh = finaleEl.querySelector('.zh');
+  if (zh.dataset.ready) return;
+  zh.innerHTML = '圣诞快乐'.split('').map((c, i) =>
+    `<span style="transition-delay:${(.1 + i * .13).toFixed(2)}s">${c}</span>`).join('');
+  zh.dataset.ready = '1';
+}
+
+/* 烟花：闪光 + 三簇粒子 + 拖尾火星 */
+const FIRE_TEX = (() => {
+  const [c, x] = cv(64, 64);
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(.3, 'rgba(255,244,214,.92)');
+  g.addColorStop(.62, 'rgba(255,206,140,.42)');
+  g.addColorStop(1, 'rgba(255,180,110,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const FW_SPARKS = [], FW_FLASH = [];
+function fireworkAt(x, y, z, color, scale = 1) {
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: FIRE_TEX, color, transparent: true, opacity: .9,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+  }));
+  fl.position.set(x, y, z); fl.scale.setScalar(4.6 * scale);
+  scene.add(fl);
+  FW_FLASH.push({ sp: fl, t: 0, life: 1.4, s: 5.2 * scale });
+  document.body.dataset.fw = FW_FLASH.length + '/' + FW_SPARKS.length;
+  burst(x, y, z, Math.round(70 * scale), color, 3.0, .35, 1.9);
+  burst(x, y, z, Math.round(38 * scale), 0xfff4d8, 1.9, .2, 1.5);
+  for (let i = 0; i < Math.round(34 * scale); i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: FIRE_TEX, color, transparent: true, opacity: .95,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+    }));
+    const a = Math.random() * 6.283, e = Math.acos(rnd(-1, 1));
+    sp.position.set(x, y, z);
+    const sc0 = rnd(.3, .58) * scale;
+    sp.scale.setScalar(sc0);
+    scene.add(sp);
+    FW_SPARKS.push({
+      sp, sc: sc0, t: 0, life: rnd(1.9, 2.8),
+      v: new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e) * .85 + .2, Math.sin(e) * Math.sin(a))
+        .multiplyScalar(rnd(4.2, 7.6) * scale)
+    });
+  }
+  sPop();
+}
+function runFinale() {
+  if (finaleOn) return;
+  finaleOn = true;
+  buildFinaleText();
+  LIT.mode = 0; LIT.t = 0;                 // 先把彩灯拉回常亮
+  // 一个短过场：退到院子里，抬头把屋顶和夜空一起装进画面（烟花才不会在画外）
+  if (state.seat) standUp(true);
+  zoomKind = null; setBackBtn(false);
+  flyTo(0, 1.78, D / 2 + 14.6, 0, 12.4, -7.0, 1.15);
+  const sky = [
+    [-13, 17.0, -14, 0xffd08a], [2, 19.2, -16, 0xff9b6a], [12, 16.4, -12, 0x9fe8ff],
+    [-6, 20.6, -18, 0xffe6b0], [16, 19.0, -17, 0xff8fb0], [-17, 18.4, -16, 0xa8ffd0]
+  ];
+  sky.forEach((s, i) => setTimeout(() => fireworkAt(s[0], s[1], s[2], s[3], 1), i * 270));
+  setTimeout(() => { fireworkAt(-3, 21.4, -20, 0xfff0c0, 1.3); fireworkAt(9, 18.8, -13, 0xffc06a, 1.15); }, 1850);
+  setTimeout(() => { fireworkAt(-11, 19.8, -15, 0xffd6f0, 1.1); fireworkAt(5, 22.2, -20, 0xfff2c8, 1.25); }, 2950);
+  finaleEl.classList.add('on');
+  if (typeof sChime === 'function') sChime(true);
+  bubble('全屋的灯都亮起来了 —— 圣诞快乐。', 5200);
+  clearTimeout(finaleTimer);
+  finaleTimer = setTimeout(() => {
+    finaleEl.classList.remove('on');
+    finaleOn = false;
+    bubble('灯还亮着。想再看一次，就再点一次「点亮全屋」。', 4200);
+  }, 7600);
+}
+$('bsanta').addEventListener('click', () => { unlock(); triggerSanta(false); });
+$('bfinale').addEventListener('click', () => { unlock(); runFinale(); });
 
 /* ============ 循环 ============ */
 const clock = new THREE.Clock();
@@ -4392,7 +4594,10 @@ function animate() {
     if (keys['a'] || keys['arrowleft']) s -= 1;
     if (keys['d'] || keys['arrowright']) s += 1;
     f -= joyVec.y; s += joyVec.x;
-    if (state.seat) { f = 0; s = 0; }
+    // 想走动就自动起身，坐姿绝不锁死操作
+    if (state.seat && (f || s)) standUp(true);
+    // 走动时也自动退出桌面特写
+    if ((f || s) && zoomKind) { zoomKind = null; setBackBtn(false); }
     const sp = (keys['shift'] ? 4.6 : 2.5) * dt;
     if (f || s) {
       const len = Math.hypot(f, s) || 1;
@@ -4469,9 +4674,7 @@ function animate() {
     });
   }
 
-  /* 窗上雾气 */
-  state.frost += (state.fog - state.frost) * Math.min(1, dt * 2.4);
-  fogPlane.material.opacity = state.frost * .72;
+  /* 窗上雾气：由 FOGS 各自维护，这里不再干预 */
 
   /* 礼物抖动 */
   G.forEach(r => {
@@ -4555,10 +4758,8 @@ function animate() {
       canvas.classList.toggle('pointing', !!g && !state.tour);
     }
     if (g && !state.tour) {
-      tip.textContent = g.userData.hot.label;
-      tip.style.left = pointerScreen.x + 'px';
-      tip.style.top = pointerScreen.y + 'px';
-      tip.style.opacity = 1;
+      // 跟随鼠标的小气泡已按反馈移除：悬停反馈只靠物体自身的抬头 / 发光描边 + 原生手型指针
+      tip.style.opacity = 0;
     } else tip.style.opacity = 0;
   }
   for (const o of IHOT) {
@@ -4612,7 +4813,10 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     desk2: [-4.5, 3.6, 1.35, -.28], sky: [0, D / 2 + 13, 0, .42],
     light: [0, D / 2 + 11, 0, .18], gram: [4.6, 2.0, -1.05, -.05],
     win2: [-4.1, 2.2, 0, .08], path: [0, 20, 0, .05],
-    moon: [0, 19.3, -.535, .2]
+    winF: [-4.1, 3.2, 3.1416, .0], finaleV: [0, 13.4, 0, .2],
+    fence: [9.5, 26.5, -.06, .06],
+    moon: [0, 19.3, -.535, .2],
+    plate: [3.10, 3.42, -.55, -.72],
   };
   if (ats[at]) {
     state.tour = false;
@@ -4646,6 +4850,21 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
           SANTA.t = .56;
         } else if (tt === 'music') {
           bootMusic();
+        } else if (tt === 'finale') {
+          runFinale();
+        } else if (tt === 'fw') {
+          flyTo(0, 1.68, 20.5, 0, 10.6, -6, .8);
+          setTimeout(() => {
+            fireworkAt(1, 17.4, -14, 0xffd08a, 1.3);
+            document.body.dataset.test = 'fw ok';
+          }, 1000);
+          setTimeout(() => fireworkAt(-10, 18.2, -16, 0x9fe8ff, 1.15), 1900);
+          setTimeout(() => fireworkAt(11, 17.0, -13, 0xff8fb0, 1.2), 2800);
+          return;
+        } else if (tt === 'zoomc') {
+          focusOn('cookie');
+        } else if (tt === 'zoomk') {
+          focusOn('cocoa');
         }
         document.body.dataset.test = tt + ' ok';
       } catch (err) {
@@ -4670,7 +4889,10 @@ window.__dbg = () => ({
 
 setTimeout(() => { if (!isTouch) hiddenCard(); }, 14000);
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' && state.seat) { standUp(); return; }
+  if (e.key === 'Escape') {
+    if (state.seat) { standUp(); return; }
+    if (zoomKind) { exitZoom(); return; }
+  }
   const zk = ['fire', 'tree', 'table', 'window', 'yard', 'porch'][(+e.key) - 1];
   if (zk && ZONES[zk] && !/input|textarea/i.test(e.target.tagName)) {
     const z = ZONES[zk];
