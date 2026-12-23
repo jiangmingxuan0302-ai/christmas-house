@@ -1,1429 +1,2258 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-<title>圣诞小屋 · Christmas House v17.6</title>
-<meta name="description" content="一间可以走进去的 3D 圣诞小屋：雪夜、极光、炉火与圣诞树。Merry Christmas." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9D%84%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>圣诞木屋 · Christmas Cabin</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overflow:hidden;background:#08060f;color:#f7f0e4;
-    font-family:"Helvetica Neue",Helvetica,Arial,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
-  #app{position:fixed;inset:0}
-  canvas{display:block;width:100%;height:100%;outline:none;touch-action:none;cursor:grab}
-  canvas:active{cursor:grabbing}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#05070c;color:#f4ece0;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-tap-highlight-color:transparent}
+canvas#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas#c.grabbing{cursor:grabbing}
+canvas#c.pointing{cursor:pointer}
 
-  /* ---------- HUD ---------- */
-  .hud{position:fixed;inset:0;pointer-events:none;z-index:5}
-  .hud > *{pointer-events:auto}
+/* ---------- loading ---------- */
+#loading{position:fixed;inset:0;z-index:90;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 38%,#132238 0%,#080c14 55%,#04060a 100%);transition:opacity .9s ease}
+#loading.hide{opacity:0;pointer-events:none;display:none}
+.ldwrap{text-align:center}
+.ldring{width:46px;height:46px;margin:0 auto 20px;border-radius:50%;
+  border:2px solid rgba(255,214,150,.18);border-top-color:#ffd18a;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ldtxt{font-size:12.5px;letter-spacing:.32em;color:#c8b7a0}
+.ldsub{margin-top:10px;font-size:11px;letter-spacing:.1em;color:#6c6355}
 
-  .brand{position:absolute;top:22px;left:26px;display:flex;align-items:center;gap:10px;
-    font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:rgba(247,240,228,.72);
-    text-shadow:0 1px 12px rgba(0,0,0,.6)}
-  .brand b{font-weight:600;letter-spacing:.18em;color:#fff}
-  .brand .dot{width:6px;height:6px;border-radius:50%;background:#ffd79a;box-shadow:0 0 12px #ffb347}
+/* ---------- top bar ---------- */
+#hud{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;
+  justify-content:space-between;padding:16px 20px;pointer-events:none}
+#brand{display:flex;align-items:baseline;gap:10px;text-shadow:0 2px 18px rgba(0,0,0,.8)}
+#brand b{font-size:13px;letter-spacing:.3em;font-weight:600;color:#ffe9c9}
+#brand span{font-size:10px;letter-spacing:.18em;color:#a08e78;
+  border:1px solid rgba(255,214,150,.28);padding:2px 6px;border-radius:3px}
+#tools{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+.tool{appearance:none;border:1px solid rgba(255,226,180,.22);background:rgba(14,12,10,.55);
+  backdrop-filter:blur(10px);color:#f0e2cd;font-size:12px;padding:8px 13px;border-radius:999px;
+  cursor:pointer;transition:.2s;letter-spacing:.04em;font-family:inherit}
+.tool:hover{background:rgba(255,214,150,.16);border-color:rgba(255,214,150,.5);color:#fff4e2}
+.tool.on{background:rgba(255,190,110,.9);border-color:transparent;color:#2a1a08;font-weight:600}
 
-  .tools{position:absolute;top:16px;right:20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .btn{appearance:none;border:1px solid rgba(255,255,255,.22);background:rgba(20,16,30,.42);
-    color:#f7f0e4;font-size:12.5px;letter-spacing:.06em;padding:9px 15px;border-radius:999px;
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;
-    transition:background .25s,border-color .25s,transform .25s,color .25s;white-space:nowrap}
-  .btn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,214,160,.6);transform:translateY(-1px)}
-  .btn.on{background:rgba(255,183,94,.9);border-color:rgba(255,214,160,.9);color:#2a1708}
+/* ---------- card ---------- */
+#card{position:fixed;left:24px;bottom:26px;z-index:25;width:min(340px,calc(100vw - 48px));
+  padding:22px 24px 20px;border-radius:3px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(22,17,13,.72),rgba(10,9,8,.6));
+  border:1px solid rgba(255,220,168,.2);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,240,210,.1);
+  backdrop-filter:blur(8px);transition:opacity .5s,transform .5s}
+#card.hide{opacity:0;transform:translateY(12px);pointer-events:none}
+#card h2{margin:0 0 4px;font-size:19px;font-weight:600;font-family:"Songti SC","STSong",serif;letter-spacing:.02em}
+#card .sub{font-size:11px;letter-spacing:.42em;color:#d3a86a;margin-bottom:12px}
+#card p{margin:9px 0;font-size:12.6px;line-height:1.95;color:#ded2c2}
+#card .to{font-size:12.6px;color:#ded2c2;display:flex;align-items:center;gap:4px;margin:9px 0}
+#who{border:none;border-bottom:1px dashed rgba(255,214,150,.45);background:none;color:#ffd79a;
+  font:inherit;font-size:12.6px;width:92px;padding:0 2px 1px;outline:none;text-align:center}
+#who:focus{border-bottom-color:#ffd79a;background:rgba(255,214,150,.08)}
+#card .sign{margin-top:14px;font-size:11px;line-height:1.7;color:#96836c;letter-spacing:.04em}
+#hintline{margin-top:12px;padding-top:11px;border-top:1px solid rgba(255,220,168,.12);
+  font-size:10.5px;line-height:1.8;color:#9a8straight}
+#hintline{color:#9a886f}
 
-  .card{position:absolute;left:26px;bottom:26px;max-width:330px;padding:20px 22px 18px;
-    border-radius:18px;border:1px solid rgba(255,225,190,.18);
-    background:linear-gradient(160deg,rgba(38,26,40,.62),rgba(16,12,24,.58));
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    box-shadow:0 18px 50px rgba(0,0,0,.45)}
-  .card h1{margin:0 0 2px;font-family:Georgia,"Times New Roman",serif;font-size:23px;
-    font-weight:400;letter-spacing:.06em;line-height:1.15;
-    background:linear-gradient(92deg,#ffe6b8,#ffb877 55%,#ffe9cf);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .card .cn{margin:0 0 14px;font-size:11px;letter-spacing:.34em;color:rgba(255,214,160,.72)}
-  .card .to{margin:0 0 6px;font-size:12.5px;color:rgba(247,240,228,.66);letter-spacing:.04em}
-  .card .to span{color:#ffd79a;border-bottom:1px dashed rgba(255,215,154,.45);cursor:pointer}
-  .card .msg{margin:0 0 12px;font-size:13.5px;line-height:1.85;color:rgba(247,240,228,.9);letter-spacing:.02em}
-  .card .sign{margin:0;font-size:11px;letter-spacing:.12em;color:rgba(247,240,228,.45)}
+/* ---------- hover tip ---------- */
+#tip{position:fixed;z-index:40;left:0;top:0;padding:6px 11px;border-radius:999px;font-size:12px;
+  background:rgba(16,13,10,.86);border:1px solid rgba(255,208,140,.4);color:#ffdfae;
+  pointer-events:none;opacity:0;transition:opacity .16s;transform:translate(-50%,-150%);white-space:nowrap}
 
-  .hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);
-    font-size:11.5px;letter-spacing:.14em;color:rgba(247,240,228,.5);white-space:nowrap;
-    text-shadow:0 1px 10px rgba(0,0,0,.8)}
-  .hint kbd{font:inherit;border:1px solid rgba(255,255,255,.28);border-radius:5px;padding:1px 5px;margin:0 2px}
+/* ---------- bubble ---------- */
+#bubble{position:fixed;left:50%;bottom:120px;z-index:35;transform:translate(-50%,8px);
+  max-width:min(520px,86vw);padding:12px 18px;border-radius:14px;font-size:13.5px;line-height:1.7;
+  background:rgba(20,16,12,.9);border:1px solid rgba(255,214,150,.3);color:#f6e8d3;
+  opacity:0;transition:.3s;pointer-events:none;text-align:center;backdrop-filter:blur(6px)}
+#bubble.on{opacity:1;transform:translate(-50%,0)}
 
-  .stick{position:absolute;right:26px;bottom:26px;width:118px;height:118px;border-radius:50%;
-    border:1px solid rgba(255,255,255,.18);background:rgba(18,14,26,.32);display:none;
-    backdrop-filter:blur(8px)}
-  .stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
-    background:rgba(255,214,160,.68);box-shadow:0 0 18px rgba(255,180,90,.5);transition:transform .08s linear}
+/* ---------- letter ---------- */
+#letter{position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:18px;
+  background:rgba(3,5,9,.66);backdrop-filter:blur(7px)}
+#letter.on{display:grid}
+.paper{position:relative;width:min(580px,94vw);max-height:86vh;overflow-y:auto;
+  padding:40px 44px 34px;border-radius:2px;color:#3b2c1b;
+  font-family:"Kaiti SC","KaiTi","STKaiti","Songti SC","SimSun",serif;
+  background:radial-gradient(120% 90% at 50% 0%,#fdf7e6,#f7edd6 60%,#f1e4c8 100%);
+  box-shadow:0 40px 100px rgba(0,0,0,.7),inset 0 0 90px rgba(186,152,102,.22),0 0 0 1px rgba(120,90,50,.15);
+  animation:paperIn .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes paperIn{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.paper::-webkit-scrollbar{width:6px}
+.paper::-webkit-scrollbar-thumb{background:rgba(120,90,50,.3);border-radius:3px}
+.paper .seal{position:absolute;right:34px;top:28px;width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#b8352f,#7d1d1a);box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 -2px 5px rgba(0,0,0,.3);
+  display:grid;place-items:center;color:#f6d9b6;font-size:15px;transform:rotate(-8deg);opacity:.92}
+.paper h3{margin:0 0 6px;font-size:21px;font-weight:600;letter-spacing:.06em}
+.paper .meta{font-size:11px;letter-spacing:.2em;color:#9a8560;margin-bottom:22px}
+.paper p{margin:0 0 15px;font-size:15.4px;line-height:2.15;text-indent:2em;letter-spacing:.02em}
+.paper p.ni{text-indent:0}
+.paper .sig{margin-top:24px;text-align:right;font-size:15px;line-height:2}
+.paper .sig small{display:block;font-size:11.5px;color:#967f5c;letter-spacing:.14em;margin-top:4px}
+.paper .cls{position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(90,66,36,.28);
+  background:none;color:#6d5533;cursor:pointer;font-size:15px;line-height:1;display:grid;place-items:center;transition:.2s}
+.paper .cls:hover{background:rgba(90,66,36,.12)}
+@media(max-width:520px){.paper{padding:32px 22px 26px}.paper p{font-size:14.4px}}
 
-  /* ---------- loading ---------- */
-  #loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:18px;background:radial-gradient(circle at 50% 42%,#1d1832 0%,#0a0813 62%,#05040a 100%);
-    transition:opacity 1s ease;color:#f7f0e4}
-  #loading.hide{opacity:0;pointer-events:none}
-  #loading .snow{font-size:30px;animation:spin 6s linear infinite;filter:drop-shadow(0 0 12px rgba(190,220,255,.7))}
-  #loading .t{font-family:Georgia,serif;font-size:15px;letter-spacing:.42em;text-transform:uppercase;color:rgba(247,240,228,.85)}
-  #loading .s{font-size:11px;letter-spacing:.24em;color:rgba(247,240,228,.4)}
-  #loading .bar{width:180px;height:2px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
-  #loading .bar i{display:block;height:100%;width:30%;background:linear-gradient(90deg,transparent,#ffd79a,transparent);
-    animation:slide 1.4s ease-in-out infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(380%)}}
+/* ---------- joystick ---------- */
+#joy{position:fixed;left:24px;bottom:24px;width:112px;height:112px;border-radius:50%;z-index:35;
+  border:1px solid rgba(255,255,255,.16);background:rgba(10,12,18,.3);display:none;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:rgba(255,226,180,.55);box-shadow:0 4px 18px rgba(0,0,0,.5)}
+body.touch #joy{display:block}
+body.touch #card{bottom:auto;top:70px;left:16px;width:min(300px,calc(100vw - 32px));padding:16px 18px}
+body.touch #card .sign{display:none}
+body.touch #hintline{display:none}
 
-  #fail{position:fixed;inset:0;z-index:21;display:none;align-items:center;justify-content:center;
-    padding:40px;text-align:center;font-size:14px;line-height:2;color:#f7f0e4;background:#0a0813}
-
-  @media (max-width:820px){
-    .brand{top:16px;left:16px;font-size:10px;letter-spacing:.24em}
-    .tools{top:12px;right:12px;gap:6px}
-    .btn{padding:8px 12px;font-size:11.5px}
-    .card{left:14px;right:14px;bottom:14px;max-width:none;padding:16px 18px}
-    .card h1{font-size:20px}
-    .card .msg{font-size:12.5px;line-height:1.8}
-    .hint{display:none}
-    .stick{display:block;right:16px;bottom:calc(100% - 260px)}
-  }
-  @media (max-width:820px) and (max-height:700px){
-    .card{display:none}
-  }
+@media(max-width:560px){
+  #card{width:calc(100vw - 32px);left:16px;bottom:150px;padding:16px 18px}
+  #card h2{font-size:16px}
+  #brand b{font-size:11px;letter-spacing:.2em}
+  .tool{font-size:11px;padding:7px 10px}
+  #hud{padding:10px 12px}
+}
 </style>
 </head>
 <body>
-<div id="app"></div>
-
-<div class="hud">
-  <div class="brand"><span class="dot"></span><b>Christmas House</b><span>v17.6</span></div>
-
-  <div class="tools">
-    <button class="btn" id="btnTour">自动漫游</button>
-    <button class="btn" id="btnEnter">进屋</button>
-    <button class="btn" id="btnMusic">♪ 音乐</button>
-    <button class="btn" id="btnFull">全屏</button>
-  </div>
-
-  <div class="card">
-    <h1>Merry Christmas</h1>
-    <p class="cn">圣 诞 快 乐</p>
-    <p class="to">致 <span id="who" title="点击改写名字">亲爱的你</span>：</p>
-    <p class="msg">雪落无声，灯火可亲。<br>愿这一间小屋，替我把温暖送到你手边。</p>
-    <p class="sign">— 北极圈以南 · 一间小木屋 · 2026</p>
-  </div>
-
-  <div class="hint">拖动看四周 · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走 · <kbd>Shift</kbd> 快走 · 走到门口会自动开门</div>
-
-  <div class="stick" id="stick"><i></i></div>
-</div>
+<canvas id="c"></canvas>
 
 <div id="loading">
-  <div class="snow">❄</div>
-  <div class="t">Christmas House</div>
-  <div class="bar"><i></i></div>
-  <div class="s">正在点亮小屋…</div>
+  <div class="ldwrap">
+    <div class="ldring"></div>
+    <div class="ldtxt">正在点亮小屋</div>
+    <div class="ldsub">CHRISTMAS CABIN</div>
+  </div>
 </div>
-<div id="fail">这间小屋需要联网加载 3D 引擎。<br>请检查网络后刷新页面。</div>
+
+<div id="hud">
+  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v18</span></div>
+  <div id="tools">
+    <button class="tool" id="btour">自动漫游</button>
+    <button class="tool" id="benter">进屋</button>
+    <button class="tool" id="bletter">读信</button>
+    <button class="tool" id="bmusic">♪ 音乐</button>
+    <button class="tool" id="bfull">全屏</button>
+  </div>
+</div>
+
+<div id="card">
+  <h2>Merry Christmas</h2>
+  <div class="sub">圣 诞 快 乐</div>
+  <div class="to">致&nbsp;<input id="who" value="亲爱的你" spellcheck="false" maxlength="12">&nbsp;：</div>
+  <p>雪落无声，灯火可亲。推门进来吧 —— 炉火正旺，树下有礼，桌上有信。</p>
+  <div class="sign">— 北极圈以南 · 一间木屋 · 2026</div>
+  <div id="hintline">拖动看四周 · W/A/S/D 行走 · Shift 快走<br>屋内可点：桌上的信 · 礼物 · 圣诞树 · 壁炉 · 台灯</div>
+</div>
+
+<div id="tip"></div>
+<div id="bubble"></div>
+
+<div id="letter" aria-hidden="true">
+  <div class="paper" role="dialog" aria-label="圣诞信件">
+    <button class="cls" id="lcls" title="合上">✕</button>
+    <div class="seal">❄</div>
+    <h3 class="hl">给 <span id="lname">亲爱的你</span> 的一封信</h3>
+    <div class="meta">CHRISTMAS EVE · 木屋的壁炉旁</div>
+    <div id="lbody"></div>
+    <div class="sig">永远惦记你的<br>圣诞小屋<small>写于雪落下的那一夜</small></div>
+  </div>
+</div>
+
+<div id="joy"><i></i></div>
+
+<script>
+window.addEventListener('error', e => { document.title = 'ERR: ' + (e.message || e.type) + ' @' + (e.lineno || ''); });
+window.addEventListener('unhandledrejection', e => {
+  document.title = 'REJ: ' + ((e.reason && e.reason.message) || e.reason);
+});
+</script>
 
 <script type="module">
-/* =======================================================================
-   圣诞小屋 v17.6 — 单文件 3D 场景
-   参考：芬兰 A 字形圣诞小屋 · 雪夜极光 · 可走入的室内
-   ======================================================================= */
-
-const URLS = [
+/* =====================================================================
+   圣诞木屋 v18 — 单文件 Three.js 场景
+   ===================================================================== */
+const LOADING = document.getElementById('loading');
+const CDNS = [
   'https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
   'https://unpkg.com/three@0.160.0/build/three.module.js'
 ];
-
-let THREE = null;
-for (const u of URLS) {
-  try { const m = await import(u); if (m && m.Scene) { THREE = m; break; } } catch (e) { /* next */ }
-}
+let THREE = null, lastErr = null;
+for (const u of CDNS) { try { THREE = await import(u); break; } catch (e) { lastErr = e; } }
 if (!THREE) {
-  document.getElementById('loading').style.display = 'none';
-  document.getElementById('fail').style.display = 'flex';
-  throw new Error('three.js failed to load');
+  LOADING.innerHTML = '<div class="ldwrap"><div class="ldtxt">Three.js 加载失败</div><div class="ldsub">请检查网络后刷新</div></div>';
+  throw lastErr;
 }
 
-/* ------------------------------- 工具 ------------------------------- */
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+/* ---------------- renderer / scene ---------------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const MAXA = renderer.capabilities.getMaxAnisotropy();
 
-function mulberry32(a) {
-  return function () {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-const rand = mulberry32(20261225);
-const rr = (a, b) => a + (b - a) * rand();
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a1420, 0.014);
 
-function canvasTex(w, h, draw, repeat) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 500);
+camera.position.set(0, 3.1, 16);
+
+/* ---------------- 纹理工厂 ---------------- */
+function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+function T(c, rx = 1, ry = 1, srgb = true) {
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (repeat) t.repeat.set(repeat[0], repeat[1]);
-  t.anisotropy = 4;
+  t.repeat.set(rx, ry);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = MAXA;
   return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+
+function noise(ctx, w, h, amt, alpha) {
+  const d = ctx.getImageData(0, 0, w, h), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const n = (Math.random() - 0.5) * amt;
+    p[i] += n; p[i + 1] += n; p[i + 2] += n;
+    if (alpha) p[i + 3] = p[i + 3];
+  }
+  ctx.putImageData(d, 0, 0);
 }
 
 /* 木纹 */
-function woodTexture(base, dark, planks) {
-  return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const ph = h / planks;
-    for (let i = 0; i < planks; i++) {
-      const y = i * ph;
-      g.fillStyle = i % 2 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.03)';
-      g.fillRect(0, y, w, ph);
-      g.strokeStyle = dark; g.globalAlpha = .55; g.lineWidth = 1.6;
-      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.globalAlpha = 1;
-      for (let k = 0; k < 26; k++) {
-        g.strokeStyle = `rgba(${rand() > .5 ? '0,0,0' : '255,255,255'},${rr(.02, .07)})`;
-        g.lineWidth = rr(.6, 1.8);
-        const yy = y + rr(2, ph - 2);
-        g.beginPath(); g.moveTo(rr(-40, 40), yy);
-        g.bezierCurveTo(rr(120, 200), yy + rr(-2, 2), rr(300, 400), yy + rr(-2, 2), w + rr(-30, 30), yy + rr(-3, 3));
-        g.stroke();
-      }
+function woodCanvas(base = '#6f4a2b', dark = '#412a17', light = '#94643c', vertical = false, planks = 0) {
+  const S = 512, [c, x] = cv(S, S);
+  x.fillStyle = base; x.fillRect(0, 0, S, S);
+  // 底噪
+  for (let i = 0; i < 1800; i++) {
+    x.fillStyle = `rgba(${rnd(0, 60) | 0},${rnd(0, 40) | 0},0,${rnd(.02, .07).toFixed(3)})`;
+    x.fillRect(rnd(0, S), rnd(0, S), rnd(2, 26), rnd(1, 3));
+  }
+  // 纹路
+  for (let i = 0; i < 260; i++) {
+    const y = rnd(0, S), amp = rnd(1, 7), freq = rnd(.004, .018), ph = rnd(0, 6.28);
+    x.beginPath();
+    for (let t = 0; t <= S; t += 4) {
+      const yy = y + Math.sin(t * freq + ph) * amp;
+      t === 0 ? x.moveTo(t, yy) : x.lineTo(t, yy);
     }
-    const grd = g.createRadialGradient(w * .5, h * .4, 40, w * .5, h * .5, w * .85);
-    grd.addColorStop(0, 'rgba(255,240,220,.06)'); grd.addColorStop(1, 'rgba(0,0,0,.16)');
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
-  }, [1, 1]);
+    x.strokeStyle = Math.random() > .5 ? dark : light;
+    x.globalAlpha = rnd(.05, .22);
+    x.lineWidth = rnd(.6, 2.6);
+    if (vertical) { x.save(); x.translate(S / 2, S / 2); x.rotate(Math.PI / 2); x.translate(-S / 2, -S / 2); x.stroke(); x.restore(); }
+    else x.stroke();
+    x.globalAlpha = 1;
+  }
+  // 结节
+  for (let i = 0; i < 3; i++) {
+    const kx = rnd(60, S - 60), ky = rnd(60, S - 60), r = rnd(9, 22);
+    const g = x.createRadialGradient(kx, ky, 1, kx, ky, r);
+    g.addColorStop(0, 'rgba(40,24,12,.55)'); g.addColorStop(.55, 'rgba(60,38,20,.35)'); g.addColorStop(1, 'rgba(60,38,20,0)');
+    x.fillStyle = g; x.beginPath(); x.ellipse(kx, ky, r * 1.7, r, 0, 0, 6.283); x.fill();
+  }
+  // 板缝
+  if (planks) {
+    const ph = S / planks;
+    for (let i = 0; i <= planks; i++) {
+      x.fillStyle = 'rgba(18,10,4,.55)'; x.fillRect(0, i * ph - 1.5, S, 3);
+      x.fillStyle = 'rgba(255,220,180,.06)'; x.fillRect(0, i * ph + 2, S, 1.4);
+      // 短接缝
+      const off = rnd(0, S);
+      x.fillStyle = 'rgba(18,10,4,.42)'; x.fillRect(off, i * ph, 2.5, ph);
+    }
+  }
+  return c;
 }
 
-/* 雪面 */
-const snowTex = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#eef3ff'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 5200; i++) {
-    const a = rand() * .5;
-    g.fillStyle = rand() > .5 ? `rgba(255,255,255,${a})` : `rgba(178,196,232,${a * .7})`;
-    const r = rr(.6, 2.4);
-    g.beginPath(); g.arc(rand() * w, rand() * h, r, 0, 6.28); g.fill();
+/* 原木墙 */
+function logWallCanvas() {
+  const S = 512, [c, x] = cv(S, S);
+  x.fillStyle = '#2a1a0f'; x.fillRect(0, 0, S, S);
+  const rows = 7, rh = S / rows;
+  for (let i = 0; i < rows; i++) {
+    const y = i * rh;
+    const g = x.createLinearGradient(0, y, 0, y + rh);
+    g.addColorStop(0, '#3a2415'); g.addColorStop(.12, '#7d5330');
+    g.addColorStop(.42, '#9a6a3d'); g.addColorStop(.72, '#7a5030'); g.addColorStop(1, '#33200f');
+    x.fillStyle = g; x.fillRect(0, y, S, rh);
+    // 原木纹理
+    for (let k = 0; k < 26; k++) {
+      const yy = y + rnd(2, rh - 3), amp = rnd(.5, 3), f = rnd(.006, .02), p = rnd(0, 6.3);
+      x.beginPath();
+      for (let t = 0; t <= S; t += 6) { const v = yy + Math.sin(t * f + p) * amp; t === 0 ? x.moveTo(t, v) : x.lineTo(t, v); }
+      x.strokeStyle = 'rgba(40,22,10,.5)'; x.globalAlpha = rnd(.06, .2); x.lineWidth = rnd(.5, 2); x.stroke(); x.globalAlpha = 1;
+    }
+    // 高光与暗边
+    x.fillStyle = 'rgba(255,226,180,.1)'; x.fillRect(0, y + rh * .16, S, 2);
+    x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, y + rh - 3, S, 3);
   }
-}, [16, 16]);
+  noise(x, S, S, 14);
+  return c;
+}
 
-/* 石头 */
-const stoneTex = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#5c5a63'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 90; i++) {
-    const x = rand() * w, y = rand() * h, ww = rr(30, 70), hh = rr(18, 34);
-    g.fillStyle = `rgb(${rr(84, 130) | 0},${rr(82, 126) | 0},${rr(88, 132) | 0})`;
-    g.beginPath();
-    g.roundRect ? g.roundRect(x, y, ww, hh, 6) : g.rect(x, y, ww, hh);
-    g.fill();
-    g.strokeStyle = 'rgba(20,18,26,.5)'; g.lineWidth = 2; g.stroke();
+/* 地板 */
+function floorCanvas() {
+  const S = 512, [c, x] = cv(S, S);
+  x.fillStyle = '#4b3018'; x.fillRect(0, 0, S, S);
+  const rows = 6, rh = S / rows;
+  for (let i = 0; i < rows; i++) {
+    const y = i * rh, w = woodCanvas(pick(['#6a462a', '#5f3d24', '#71502f']), '#3a2412', '#8a6440');
+    x.save(); x.translate(0, y); x.drawImage(w, 0, 0, S, rh, rnd(-40, 0), 0, S + 60, rh); x.restore();
+    x.fillStyle = 'rgba(16,9,3,.62)'; x.fillRect(0, y + rh - 2, S, 2.5);
   }
-});
+  noise(x, S, S, 12);
+  return c;
+}
 
-/* 光点 */
-const glowTex = canvasTex(128, 128, (g, w, h) => {
-  const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(.25, 'rgba(255,240,210,.85)');
-  grd.addColorStop(.55, 'rgba(255,190,120,.30)');
-  grd.addColorStop(1, 'rgba(255,170,90,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, w, h);
-});
-
-/* 柔光 */
-const softGlowTex = canvasTex(256, 256, (g, w, h) => {
-  const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  for (let i = 0; i <= 16; i++) {
-    const t = i / 16;
-    grd.addColorStop(t, `rgba(255,255,255,${Math.pow(1 - t, 2.6).toFixed(3)})`);
+/* 石砌 */
+function stoneCanvas() {
+  const S = 512, [c, x] = cv(S, S);
+  x.fillStyle = '#3b3a38'; x.fillRect(0, 0, S, S);
+  let y = 0;
+  while (y < S) {
+    const h = rnd(38, 74); let xx = -rnd(0, 40);
+    while (xx < S) {
+      const w = rnd(52, 118);
+      const g = x.createLinearGradient(xx, y, xx, y + h);
+      const v = rnd(88, 138) | 0;
+      g.addColorStop(0, `rgb(${v + 22},${v + 18},${v + 12})`);
+      g.addColorStop(.6, `rgb(${v},${v - 4},${v - 10})`);
+      g.addColorStop(1, `rgb(${v - 34},${v - 36},${v - 38})`);
+      x.fillStyle = g;
+      const r = 8;
+      x.beginPath();
+      x.roundRect(xx + 2, y + 2, w - 4, h - 4, r); x.fill();
+      x.strokeStyle = 'rgba(20,18,16,.75)'; x.lineWidth = 2.5; x.stroke();
+      // 粗糙点
+      for (let k = 0; k < 90; k++) {
+        x.fillStyle = `rgba(${rnd(0, 255) | 0},${rnd(0, 255) | 0},${rnd(0, 255) | 0},.03)`;
+        x.fillRect(xx + rnd(0, w), y + rnd(0, h), rnd(1, 5), rnd(1, 5));
+      }
+      xx += w;
+    }
+    y += h;
   }
-  g.fillStyle = grd; g.fillRect(0, 0, w, h);
-});
+  noise(x, S, S, 22);
+  return c;
+}
 
-/* 雪花 */
-const flakeTex = canvasTex(64, 64, (g, w, h) => {
-  const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(.4, 'rgba(255,255,255,.72)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 6.28); g.fill();
-});
+/* 地毯 */
+function rugCanvas() {
+  const S = 512, [c, x] = cv(S, S);
+  x.fillStyle = '#7d1f22'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 6000; i++) {
+    x.fillStyle = `rgba(${rnd(60, 150) | 0},${rnd(10, 40) | 0},${rnd(10, 40) | 0},.22)`;
+    x.fillRect(rnd(0, S), rnd(0, S), 2, 1);
+  }
+  // 边框
+  const b = 34;
+  x.strokeStyle = '#e6d3ac'; x.lineWidth = 8; x.strokeRect(b, b, S - b * 2, S - b * 2);
+  x.strokeStyle = '#c8a05e'; x.lineWidth = 3; x.strokeRect(b + 14, b + 14, S - (b + 14) * 2, S - (b + 14) * 2);
+  // 中央雪花
+  x.save(); x.translate(S / 2, S / 2);
+  x.strokeStyle = 'rgba(240,226,198,.85)'; x.lineWidth = 4;
+  for (let i = 0; i < 8; i++) {
+    x.save(); x.rotate(i * Math.PI / 4);
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 120); x.stroke();
+    x.beginPath(); x.moveTo(0, 54); x.lineTo(20, 34); x.moveTo(0, 54); x.lineTo(-20, 34); x.stroke();
+    x.beginPath(); x.moveTo(0, 92); x.lineTo(16, 76); x.moveTo(0, 92); x.lineTo(-16, 76); x.stroke();
+    x.restore();
+  }
+  x.beginPath(); x.arc(0, 0, 16, 0, 6.3); x.fillStyle = 'rgba(240,226,198,.9)'; x.fill();
+  x.restore();
+  noise(x, S, S, 16);
+  return c;
+}
 
-/* 火焰 */
-const fireTex = canvasTex(128, 128, (g, w, h) => {
-  const grd = g.createRadialGradient(w / 2, h * .66, 2, w / 2, h * .6, w * .5);
-  grd.addColorStop(0, 'rgba(255,255,235,1)');
-  grd.addColorStop(.18, 'rgba(255,226,150,.95)');
-  grd.addColorStop(.42, 'rgba(255,150,50,.55)');
-  grd.addColorStop(.72, 'rgba(220,72,20,.20)');
-  grd.addColorStop(1, 'rgba(180,40,0,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, w, h);
-});
+/* 布料 */
+function fabricCanvas(col, weave = 3) {
+  const S = 256, [c, x] = cv(S, S);
+  x.fillStyle = col; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < S; i += weave) {
+    x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(i, 0, 1, S);
+    x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(0, i, S, 1);
+  }
+  noise(x, S, S, 18);
+  return c;
+}
 
-/* ------------------------------ 场景 ------------------------------ */
-const app = document.getElementById('app');
-const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x1a1730, 0.0072);
+/* 礼物纸 */
+function wrapCanvas(c1, c2, kind) {
+  const S = 256, [c, x] = cv(S, S);
+  x.fillStyle = c1; x.fillRect(0, 0, S, S);
+  x.fillStyle = c2;
+  if (kind === 'stripe') {
+    for (let i = -S; i < S * 2; i += 46) { x.save(); x.translate(i, 0); x.rotate(.42); x.fillRect(0, -S, 16, S * 3); x.restore(); }
+  } else if (kind === 'dot') {
+    for (let i = 0; i < 60; i++) { x.beginPath(); x.arc(rnd(0, S), rnd(0, S), rnd(3, 7), 0, 6.3); x.fill(); }
+  } else if (kind === 'star') {
+    for (let i = 0; i < 16; i++) {
+      const sx = rnd(0, S), sy = rnd(0, S), r = rnd(5, 11);
+      x.save(); x.translate(sx, sy); x.beginPath();
+      for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * .44 : r, a = k * Math.PI / 5 - 1.57; k ? x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      x.closePath(); x.fill(); x.restore();
+    }
+  } else if (kind === 'snow') {
+    for (let i = 0; i < 22; i++) {
+      const sx = rnd(0, S), sy = rnd(0, S), r = rnd(5, 10);
+      x.save(); x.translate(sx, sy); x.strokeStyle = c2; x.lineWidth = 2;
+      for (let k = 0; k < 6; k++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(r, 0); x.moveTo(r * .6, 0); x.lineTo(r * .4, r * .3); x.stroke(); }
+      x.restore();
+    }
+  }
+  return c;
+}
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.08, 1400);
+/* 雪地 */
+function snowCanvas() {
+  const S = 256, [c, x] = cv(S, S);
+  x.fillStyle = '#e9f0fa'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const v = rnd(200, 255) | 0;
+    x.fillStyle = `rgba(${v},${v + 4},255,${rnd(.1, .5).toFixed(2)})`;
+    x.fillRect(rnd(0, S), rnd(0, S), rnd(1, 4), rnd(1, 3));
+  }
+  return c;
+}
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-app.appendChild(renderer.domElement);
+/* 装裱画 */
+function paintCanvas(kind) {
+  const W = 320, H = 240, [c, x] = cv(W, H);
+  if (kind === 'cabin') {
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#16233f'); g.addColorStop(.55, '#3b4f6e'); g.addColorStop(.75, '#8fa3b8'); g.addColorStop(1, '#dfe8f2');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${rnd(.2, .9).toFixed(2)})`; x.fillRect(rnd(0, W), rnd(0, H * .6), 1.5, 1.5); }
+    // 树
+    x.fillStyle = '#101b2c';
+    for (let i = 0; i < 7; i++) {
+      const bx = rnd(0, W), by = rnd(H * .66, H * .82), bh = rnd(30, 74), bw = bh * .42;
+      x.beginPath(); x.moveTo(bx, by - bh); x.lineTo(bx + bw, by); x.lineTo(bx - bw, by); x.fill();
+    }
+    // 小屋
+    x.fillStyle = '#0d1522'; x.fillRect(W * .44, H * .68, W * .22, H * .14);
+    x.beginPath(); x.moveTo(W * .42, H * .68); x.lineTo(W * .55, H * .58); x.lineTo(W * .68, H * .68); x.fill();
+    x.fillStyle = 'rgba(255,196,96,.95)'; x.fillRect(W * .48, H * .72, 12, 12);
+    x.fillRect(W * .58, H * .72, 10, 10);
+    // 雪地
+    x.fillStyle = '#eef4fb'; x.fillRect(0, H * .82, W, H * .18);
+    x.fillStyle = 'rgba(200,215,235,.6)'; x.fillRect(0, H * .82, W, 6);
+  } else if (kind === 'tree') {
+    x.fillStyle = '#1b2b1e'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#0f1c12';
+    for (let i = 0; i < 40; i++) { x.beginPath(); x.arc(rnd(0, W), rnd(0, H), rnd(2, 6), 0, 6.3); x.fill(); }
+    const cx = W / 2, cy = H * .42;
+    for (let i = 0; i < 5; i++) {
+      const w = 22 + i * 16, hh = 26 + i * 12;
+      x.fillStyle = ['#2f5a35', '#356640', '#2b5231', '#3a6f46', '#2d5834'][i];
+      x.beginPath(); x.moveTo(cx, cy - i * 28 - 40); x.lineTo(cx + w, cy - i * 28 + 14); x.lineTo(cx - w, cy - i * 28 + 14); x.fill();
+    }
+    x.fillStyle = '#c9a34a'; x.beginPath(); x.arc(cx, cy - 178, 7, 0, 6.3); x.fill();
+    for (let i = 0; i < 26; i++) { x.fillStyle = pick(['#d9534f', '#e8c46a', '#e8e8f0']); x.beginPath(); x.arc(cx + rnd(-90, 90), rnd(H * .3, H * .9), 3, 0, 6.3); x.fill(); }
+  } else {
+    const g = x.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * .7);
+    g.addColorStop(0, '#3d5a6e'); g.addColorStop(1, '#101c28'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(230,240,255,.5)'; x.lineWidth = 1.5;
+    for (let r = 10; r < 120; r += 14) { x.beginPath(); x.arc(W / 2, H / 2, r, 0, 6.3); x.stroke(); }
+  }
+  // 画布质感
+  noise(x, W, H, 10);
+  return c;
+}
 
-const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || innerWidth < 820;
+/* ---------------- 材质 ---------------- */
+const woodTex = T(woodCanvas('#70492a', '#3f2714', '#966641'), 1, 1);
+const woodDarkTex = T(woodCanvas('#3d2617', '#1e1108', '#5b3a22'), 1, 1);
+const floorTex = T(floorCanvas(), 5, 4);
+const logTex = T(logWallCanvas(), 0.42, 0.42);
+const stoneTex = T(stoneCanvas(), 1.2, 1.2);
+const rugTex = T(rugCanvas(), 1, 1);
+const snowTex = T(snowCanvas(), 26, 26);
 
-/* ------------------------------ 材质 ------------------------------ */
+const std = o => new THREE.MeshStandardMaterial(o);
+
 const M = {
-  snow: new THREE.MeshStandardMaterial({ color: 0xf2f6ff, map: snowTex, roughness: .92, metalness: 0 }),
-  snowCap: new THREE.MeshStandardMaterial({ color: 0xf7fbff, roughness: .85, metalness: 0 }),
-  wood: new THREE.MeshStandardMaterial({ map: woodTexture('#8a5136', '#3f2318', 10), roughness: .82 }),
-  woodLight: new THREE.MeshStandardMaterial({ map: woodTexture('#b57a4e', '#60381f', 8), roughness: .78 }),
-  floor: new THREE.MeshStandardMaterial({ map: woodTexture('#8a5737', '#4a2a18', 9), roughness: .7 }),
-  trunk: new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: .9 }),
-  pine: new THREE.MeshStandardMaterial({ color: 0x1d3a2a, roughness: .88 }),
-  pineDark: new THREE.MeshStandardMaterial({ color: 0x14291f, roughness: .9 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0x9fc6ff, roughness: .08, metalness: .1, transparent: true, opacity: .18, emissive: 0x2a3c66, emissiveIntensity: .7, side: THREE.DoubleSide }),
-  warmGlass: new THREE.MeshStandardMaterial({ color: 0xffcf8a, emissive: 0xff9f3c, emissiveIntensity: .95, transparent: true, opacity: .62, side: THREE.DoubleSide }),
-  red: new THREE.MeshStandardMaterial({ color: 0xb3241f, roughness: .55 }),
-  deepRed: new THREE.MeshStandardMaterial({ color: 0x7d1714, roughness: .6 }),
-  gold: new THREE.MeshStandardMaterial({ color: 0xd9a13b, roughness: .28, metalness: .85 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: .8 }),
-  fabric: new THREE.MeshStandardMaterial({ color: 0x3b3b47, roughness: .95 }),
-  stone: new THREE.MeshStandardMaterial({ map: stoneTex, roughness: .95 }),
-  black: new THREE.MeshStandardMaterial({ color: 0x120e12, roughness: .9 }),
-  metal: new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: .35, metalness: .9 }),
-  ember: new THREE.MeshStandardMaterial({ color: 0xff8a3c, emissive: 0xff5a12, emissiveIntensity: 2 })
+  wood: std({ map: woodTex, bumpMap: woodTex, bumpScale: .04, roughness: .62, metalness: .02, color: 0xffffff }),
+  woodDark: std({ map: woodDarkTex, bumpMap: woodDarkTex, bumpScale: .05, roughness: .7, metalness: .02 }),
+  beam: std({ map: woodDarkTex, roughness: .78 }),
+  log: std({ map: logTex, bumpMap: logTex, bumpScale: .09, roughness: .78, color: 0xffffff }),
+  floor: std({ map: floorTex, bumpMap: floorTex, bumpScale: .05, roughness: .55, metalness: .03 }),
+  stone: std({ map: stoneTex, bumpMap: stoneTex, bumpScale: .12, roughness: .92 }),
+  rug: std({ map: rugTex, bumpMap: rugTex, bumpScale: .1, roughness: .95 }),
+  snow: std({ map: snowTex, bumpMap: snowTex, bumpScale: .06, roughness: .78, color: 0xf2f7ff }),
+  plaster: std({ color: 0xd9c6a8, roughness: .95 }),
+  brass: std({ color: 0xc79a4e, roughness: .28, metalness: .95 }),
+  iron: std({ color: 0x22242a, roughness: .45, metalness: .85 }),
+  gold: std({ color: 0xd9ad57, roughness: .22, metalness: 1 }),
+  silver: std({ color: 0xd8dde6, roughness: .2, metalness: 1 }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color: 0xcfe3ff, roughness: .06, metalness: 0, transmission: .0,
+    transparent: true, opacity: .16, side: THREE.DoubleSide, envMapIntensity: 1.4
+  }),
+  matte: std({ color: 0x8d8577, roughness: .9 }),
+  wax: std({ color: 0xf2e4c8, roughness: .55, emissive: 0x3a2a10, emissiveIntensity: .3 }),
+  fabricRed: std({ map: T(fabricCanvas('#8d2b2b'), 2, 2), roughness: .92 }),
+  fabricCream: std({ map: T(fabricCanvas('#d8c8ad'), 2, 2), roughness: .95 }),
+  fabricGreen: std({ map: T(fabricCanvas('#2c4a37'), 2, 2), roughness: .93 }),
+  woodLight: std({ map: T(woodCanvas('#a8794c', '#6d4526', '#c39668')), roughness: .55 }),
+  snowWhite: std({ color: 0xf7fbff, roughness: .82 }),
+  needle: std({ color: 0x2a5238, roughness: .9, metalness: 0, flatShading: true }),
+  needle2: std({ color: 0x1f4330, roughness: .9, flatShading: true }),
+  bark: std({ color: 0x3a2a1c, roughness: .95, flatShading: true }),
 };
 
-/* ------------------------------ 灯光 ------------------------------ */
-scene.add(new THREE.HemisphereLight(0x9db4e0, 0x2b2340, .82));
-scene.add(new THREE.AmbientLight(0x4a4266, .55));
+/* ---------------- 工具 ---------------- */
+function box(w, h, d, mat, x, y, z, parent, cast = true, recv = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast; m.receiveShadow = recv;
+  (parent || scene).add(m); return m;
+}
+function cyl(rt, rb, h, seg, mat, x, y, z, parent, cast = true) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true;
+  (parent || scene).add(m); return m;
+}
+function plane(w, h, mat, parent) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.receiveShadow = true; (parent || scene).add(m); return m;
+}
+function group(x = 0, y = 0, z = 0, parent) {
+  const g = new THREE.Group(); g.position.set(x, y, z); (parent || scene).add(g); return g;
+}
+function shadowAll(obj, cast = true, recv = true) {
+  obj.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = recv; } });
+}
 
-const moonLight = new THREE.DirectionalLight(0xc6d8ff, 1.15);
-moonLight.position.set(-38, 46, -30);
-moonLight.castShadow = true;
-moonLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-moonLight.shadow.camera.left = -26; moonLight.shadow.camera.right = 26;
-moonLight.shadow.camera.top = 26; moonLight.shadow.camera.bottom = -26;
-moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 140;
-moonLight.shadow.bias = -0.0008;
-moonLight.shadow.normalBias = 0.03;
-scene.add(moonLight);
+/* ---------------- 尺寸 ---------------- */
+const W = 13, D = 10.5, H = 4.2, PEAK = 8.1, WALL = 0.3;
+const DOOR_W = 2.9, DOOR_H = 3.35;
+const IH = { x: W / 2 - WALL, z: D / 2 - WALL };  // 内表面
 
-const fireLight = new THREE.PointLight(0xff8a3d, 3.2, 16, 2);
-const roomLight = new THREE.PointLight(0xffc489, 3.1, 16, 2);
-roomLight.position.set(0, 3.1, .4);
-scene.add(roomLight);
-const bedLight = new THREE.PointLight(0xffbf86, 1.6, 9, 2);
-bedLight.position.set(-3.2, 2.2, -.8);
-scene.add(bedLight);
+/* ---------------- 环境光照贴图 ---------------- */
+function makeEnv() {
+  const [c, x] = cv(1024, 512);
+  const g = x.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#1a2740'); g.addColorStop(.42, '#41506b'); g.addColorStop(.55, '#6d5a44');
+  g.addColorStop(.72, '#8a6540'); g.addColorStop(1, '#3a2a1c');
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+  // 窗光
+  const wg = x.createRadialGradient(200, 190, 10, 200, 190, 220);
+  wg.addColorStop(0, 'rgba(200,225,255,.9)'); wg.addColorStop(1, 'rgba(200,225,255,0)');
+  x.fillStyle = wg; x.fillRect(0, 0, 500, 420);
+  // 火光
+  const fg = x.createRadialGradient(760, 300, 10, 760, 300, 200);
+  fg.addColorStop(0, 'rgba(255,150,60,.85)'); fg.addColorStop(1, 'rgba(255,150,60,0)');
+  x.fillStyle = fg; x.fillRect(520, 120, 500, 380);
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  const env = pm.fromEquirectangular(t).texture;
+  pm.dispose(); t.dispose();
+  return env;
+}
+scene.environment = makeEnv();
+scene.environmentIntensity = 0.55;
 
-/* ------------------------------ 天空 ------------------------------ */
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(700, 40, 24),
-  new THREE.ShaderMaterial({
+/* ---------------- 灯光 ---------------- */
+const hemi = new THREE.HemisphereLight(0x30456b, 0x0a0c10, 0.45);
+scene.add(hemi);
+
+const moon = new THREE.DirectionalLight(0xa9c6ff, 1.15);
+moon.position.set(16, 24, 14);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.camera.left = -26; moon.shadow.camera.right = 26;
+moon.shadow.camera.top = 26; moon.shadow.camera.bottom = -26;
+moon.shadow.camera.far = 90;
+moon.shadow.bias = -0.0008;
+moon.shadow.normalBias = 0.02;
+scene.add(moon);
+
+/* 吊灯主光（室内投影） */
+const chandLight = new THREE.SpotLight(0xffd9a8, 260, 30, 1.2, 0.8, 1.5);
+chandLight.position.set(0, 4.05, 0.2);
+chandLight.target.position.set(0, 0, 0.2);
+chandLight.castShadow = true;
+chandLight.shadow.mapSize.set(1536, 1536);
+chandLight.shadow.bias = -0.0006;
+chandLight.shadow.normalBias = 0.02;
+scene.add(chandLight, chandLight.target);
+
+/* 室内补光 */
+const fillA = new THREE.PointLight(0xffcf9a, 34, 15, 2);
+fillA.position.set(2.4, 3.1, 2.6); scene.add(fillA);
+const fillB = new THREE.PointLight(0xffd2a4, 26, 14, 2);
+fillB.position.set(-2.2, 3.0, 2.2); scene.add(fillB);
+const fillC = new THREE.PointLight(0xcfe0ff, 12, 12, 2);
+fillC.position.set(0, 2.6, -3.6); scene.add(fillC);
+
+const amb = new THREE.AmbientLight(0x3a4358, 0.75);
+scene.add(amb);
+
+/* =====================================================================
+   建筑
+   ===================================================================== */
+const colliders = [];   // {x0,x1,z0,z1}
+const addCol = (cx, cz, w, d) => colliders.push({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 });
+
+/* 带洞的墙 */
+function wallShape(w, h, holes) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0);
+  for (const o of holes) {
+    const p = new THREE.Path();
+    p.moveTo(o[0], o[1]); p.lineTo(o[2], o[1]); p.lineTo(o[2], o[3]); p.lineTo(o[0], o[3]); p.lineTo(o[0], o[1]);
+    s.holes.push(p);
+  }
+  return s;
+}
+function wall(w, h, holes, mat) {
+  const g = new THREE.ExtrudeGeometry(wallShape(w, h, holes), { depth: WALL, bevelEnabled: false });
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+/* 前墙（含门 + 两窗） */
+const winA = [-5.05, 1.05, -2.55, 2.95];
+const winB = [2.55, 1.05, 5.05, 2.95];
+const frontWall = wall(W, H, [[-DOOR_W / 2, 0, DOOR_W / 2, DOOR_H], winA, winB], M.log);
+frontWall.position.z = D / 2 - WALL;
+scene.add(frontWall);
+
+/* 后墙（两窗） */
+const backWall = wall(W, H, [[-4.85, 1.05, -2.45, 2.9], [2.45, 1.05, 4.85, 2.9]], M.log);
+backWall.rotation.y = Math.PI;
+backWall.position.z = -D / 2 + WALL;
+scene.add(backWall);
+
+/* 左右墙（各一窗） */
+const sideL = wall(D, H, [[-2.9, 1.15, 0.4, 2.95]], M.log);
+sideL.rotation.y = Math.PI / 2;
+sideL.position.x = -W / 2 + WALL;
+scene.add(sideL);
+
+const sideR = wall(D, H, [[-2.9, 1.15, 0.4, 2.95]], M.log);
+sideR.rotation.y = -Math.PI / 2;
+sideR.position.x = W / 2;
+scene.add(sideR);
+
+/* 墙体碰撞 */
+addCol(0, D / 2 - WALL / 2, W, WALL);
+addCol(0, -D / 2 + WALL / 2, W, WALL);
+addCol(W / 2 - WALL / 2, 0, WALL, D);
+addCol(-W / 2 + WALL / 2, 0, WALL, D);
+
+/* 山墙三角 */
+function gable(z, flip) {
+  const s = new THREE.Shape();
+  s.moveTo(-W / 2, H); s.lineTo(W / 2, H); s.lineTo(0, PEAK); s.lineTo(-W / 2, H);
+  const g = new THREE.ExtrudeGeometry(s, { depth: WALL, bevelEnabled: false });
+  const m = new THREE.Mesh(g, M.log);
+  m.position.z = z; if (!flip) m.rotation.y = Math.PI;
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+gable(D / 2, true);
+gable(-D / 2 + WALL, false);
+
+/* 屋顶 */
+const slope = Math.hypot(W / 2, PEAK - H);
+const ang = Math.atan2(PEAK - H, W / 2);
+const roofLen = D + 1.5;
+function roof(sign) {
+  const g = group(0, 0, 0);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(slope + 0.5, 0.22, roofLen), M.woodDark);
+  w.position.set(sign * slope / 2, (H + PEAK) / 2, 0);
+  w.rotation.z = -sign * ang;
+  w.castShadow = true; w.receiveShadow = true;
+  g.add(w);
+  // 雪层
+  const sn = new THREE.Mesh(new THREE.BoxGeometry(slope + 0.55, 0.26, roofLen + 0.06), M.snow);
+  sn.position.set(sign * slope / 2 + sign * 0.02, (H + PEAK) / 2 + 0.2, 0);
+  sn.rotation.z = -sign * ang;
+  sn.castShadow = true; sn.receiveShadow = true;
+  g.add(sn);
+  scene.add(g);
+  return g;
+}
+roof(1); roof(-1);
+
+/* 屋脊 + 檐口 */
+box(0.34, 0.34, roofLen + 0.1, M.beam, 0, PEAK + 0.08, 0);
+box(0.6, 0.2, roofLen, M.beam, W / 2 + 0.24, H + 0.02, 0);
+box(0.6, 0.2, roofLen, M.beam, -W / 2 - 0.24, H + 0.02, 0);
+
+/* 地板 */
+const floorM = new THREE.Mesh(new THREE.BoxGeometry(W, 0.22, D), M.floor);
+floorM.position.y = -0.11; floorM.receiveShadow = true;
+scene.add(floorM);
+
+/* 天花板（浅色木板 + 梁） */
+const ceilMat = std({ map: T(woodCanvas('#8a6038', '#5a3c20', '#a97b4c'), 3, 2.4), roughness: .85 });
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilMat);
+ceil.rotation.x = Math.PI / 2; ceil.position.y = H - 0.02; ceil.receiveShadow = true;
+scene.add(ceil);
+for (let i = -2; i <= 2; i++) box(W, 0.26, 0.26, M.beam, 0, H - 0.15, i * (D / 5.4));
+
+/* 窗户（框 + 玻璃 + 窗台 + 窗帘） */
+function windowUnit(cx, cy, cz, w, h, rotY) {
+  const g = group(cx, cy, cz);
+  g.rotation.y = rotY;
+  const fm = M.woodLight;
+  // 外框
+  box(w + .16, .12, .16, fm, 0, h / 2 + .06, 0, g);
+  box(w + .16, .12, .16, fm, 0, -h / 2 - .06, 0, g);
+  box(.12, h + .24, .16, fm, -w / 2 - .06, 0, 0, g);
+  box(.12, h + .24, .16, fm, w / 2 + .06, 0, 0, g);
+  // 窗棂（十字）
+  box(w, .055, .1, fm, 0, 0, 0, g, true, false);
+  box(.055, h, .1, fm, 0, 0, 0, g, true, false);
+  // 玻璃
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M.glass);
+  gl.position.z = 0; g.add(gl);
+  // 窗台
+  box(w + .5, .1, .42, M.woodLight, 0, -h / 2 - .12, .16, g);
+  // 雪（外侧）
+  const sn = new THREE.Mesh(new THREE.BoxGeometry(w + .5, .06, .3), M.snow);
+  sn.position.set(0, -h / 2 - .1, -.16); g.add(sn);
+  // 窗帘
+  const cm = M.fabricCream;
+  const cur1 = new THREE.Mesh(new THREE.CylinderGeometry(.05, .09, h * 1.25, 8, 1, true), cm);
+  cur1.position.set(-w / 2 - .16, -h * .08, .22); cur1.castShadow = true; g.add(cur1);
+  const cur2 = cur1.clone(); cur2.position.x = w / 2 + .16; g.add(cur2);
+  // 窗帘杆
+  const rod = cyl(.03, .03, w + .9, 8, M.brass, 0, h / 2 + .3, .22, g);
+  rod.rotation.z = Math.PI / 2;
+  return g;
+}
+windowUnit(-3.8, 2.0, D / 2 - WALL - 0.01, 2.5, 1.9, 0);
+windowUnit(3.8, 2.0, D / 2 - WALL - 0.01, 2.5, 1.9, 0);
+windowUnit(-3.65, 1.97, -D / 2 + WALL + 0.01, 2.4, 1.85, Math.PI);
+windowUnit(3.65, 1.97, -D / 2 + WALL + 0.01, 2.4, 1.85, Math.PI);
+windowUnit(-W / 2 + WALL + 0.01, 2.05, -1.25, 3.3, 1.8, Math.PI / 2);
+windowUnit(W / 2 - WALL - 0.01, 2.05, -1.25, 3.3, 1.8, -Math.PI / 2);
+
+/* 门（双开 + 门框 + 花环） */
+const doorPivotL = group(-DOOR_W / 2 + 0.02, 0, D / 2 - WALL - 0.06);
+const doorPivotR = group(DOOR_W / 2 - 0.02, 0, D / 2 - WALL - 0.06);
+function doorLeaf(pivot, dir) {
+  const w = DOOR_W / 2 - 0.02;
+  const leaf = box(w, DOOR_H, 0.09, M.woodLight, -dir * w / 2, DOOR_H / 2, 0, pivot, false, false);
+  // 门板装饰
+  for (let i = 0; i < 2; i++) {
+    box(w * .72, DOOR_H * .32, .03, M.wood, -dir * w / 2, DOOR_H * (.3 + i * .38), .06, pivot, false, false);
+  }
+  // 玻璃小窗
+  const gl = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), M.glass);
+  gl.position.set(-dir * w / 2, DOOR_H * .77, .07); pivot.add(gl);
+  // 把手
+  const hd = cyl(.05, .05, .1, 10, M.brass, -dir * (w - .22), DOOR_H * .5, .1, pivot);
+  hd.rotation.x = Math.PI / 2;
+  return leaf;
+}
+doorLeaf(doorPivotL, 1);
+doorLeaf(doorPivotR, -1);
+
+/* 门框 */
+box(DOOR_W + .5, .22, .4, M.beam, 0, DOOR_H + .1, D / 2 - .12);
+box(.22, DOOR_H + .2, .4, M.beam, -DOOR_W / 2 - .12, DOOR_H / 2, D / 2 - .12);
+box(.22, DOOR_H + .2, .4, M.beam, DOOR_W / 2 + .12, DOOR_H / 2, D / 2 - .12);
+
+/* 花环 */
+const wreath = group(0, DOOR_H * .66, D / 2 + 0.06);
+{
+  const base = new THREE.Mesh(new THREE.TorusGeometry(.42, .11, 10, 26), M.needle);
+  wreath.add(base);
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * 6.283;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(.1, .17), 6, 5), M.needle2);
+    b.position.set(Math.cos(a) * .42, Math.sin(a) * .42, rnd(-.04, .04));
+    wreath.add(b);
+  }
+  // 红果
+  for (let i = 0; i < 9; i++) {
+    const a = rnd(0, 6.283);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: .4 }));
+    b.position.set(Math.cos(a) * .42, Math.sin(a) * .42, .1); wreath.add(b);
+  }
+  // 蝴蝶结
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(.12, .05, 6, 14), M.fabricRed);
+  bow.position.set(0, -.42, .06); bow.rotation.x = .3; wreath.add(bow);
+}
+shadowAll(wreath);
+
+/* 门廊 */
+box(4.2, .3, 2.2, M.woodLight, 0, .15, D / 2 + 1.2);
+box(3.6, .22, 1.0, M.woodLight, 0, .42, D / 2 + .45);
+box(.22, 1.0, .22, M.woodLight, -1.85, -.1, D / 2 + 2.1);
+box(.22, 1.0, .22, M.woodLight, 1.85, -.1, D / 2 + 2.1);
+box(4.4, .1, 2.3, M.snow, 0, .02, D / 2 + 2.4);
+
+/* 烟囱 */
+const chimney = group(-3.4, 0, -D / 2 - .75);
+{
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, PEAK + .9, 1.0), M.stone);
+  b.position.set(0, (PEAK + .9) / 2, 0); b.castShadow = true; b.receiveShadow = true;
+  chimney.add(b);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, .16, 1.25), M.stone);
+  cap.position.y = PEAK + .9; chimney.add(cap);
+  const sn = new THREE.Mesh(new THREE.BoxGeometry(1.4, .12, 1.3), M.snow);
+  sn.position.y = PEAK + 1.0; chimney.add(sn);
+}
+/* 烟 */
+const smoke = [];
+{
+  const [sc, sx] = cv(64, 64);
+  const g = sx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(226,232,242,.55)'); g.addColorStop(1, 'rgba(226,232,242,0)');
+  sx.fillStyle = g; sx.fillRect(0, 0, 64, 64);
+  const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+  const sm = new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false, opacity: .5 });
+  for (let i = 0; i < 12; i++) {
+    const s = new THREE.Sprite(sm.clone());
+    s.position.set(-3.4 + rnd(-.3, .3), PEAK + 1.0 + i * .55, -D / 2 - .75 + rnd(-.3, .3));
+    s.scale.setScalar(rnd(.8, 1.5) + i * .16);
+    s.userData = { y0: s.position.y, sp: rnd(.25, .5), ph: rnd(0, 6.28) };
+    scene.add(s); smoke.push(s);
+  }
+}
+
+/* 屋檐下的冰凌 */
+for (let i = 0; i < 30; i++) {
+  const x = rnd(-W / 2, W / 2);
+  const ic = new THREE.Mesh(new THREE.ConeGeometry(rnd(.03, .07), rnd(.15, .5), 5),
+    new THREE.MeshPhysicalMaterial({ color: 0xdff0ff, roughness: .1, transparent: true, opacity: .7 }));
+  ic.position.set(x, H + .06, (Math.random() > .5 ? 1 : -1) * (D / 2 + .7));
+  ic.rotation.x = Math.PI;
+  scene.add(ic);
+}
+
+/* 室内踢脚 + 顶角线 */
+box(W - .1, .16, .06, M.woodDark, 0, .08, IH.z - .03);
+box(W - .1, .16, .06, M.woodDark, 0, .08, -IH.z + .03);
+box(.06, .16, D - .1, M.woodDark, IH.x - .03, .08, 0);
+box(.06, .16, D - .1, M.woodDark, -IH.x + .03, .08, 0);
+
+/* 地毯 */
+const rugMesh = new THREE.Mesh(new THREE.BoxGeometry(5.4, .03, 4.2), M.rug);
+rugMesh.position.set(-2.3, .015, -0.9); rugMesh.receiveShadow = true;
+scene.add(rugMesh);
+
+/* ---------------- 互动注册 ---------------- */
+const IHOT = [];
+const chandUserFlames = [];
+function hot(obj, label, act, extra = {}) {
+  obj.userData.hot = Object.assign({ label, act }, extra);
+  IHOT.push(obj);
+  return obj;
+}
+
+/* =====================================================================
+   家具
+   ===================================================================== */
+
+/* --- 壁炉（左墙，朝 +x） --- */
+const fireG = group(-IH.x + .02, 0, -1.0);
+const flames = [], fireSparks = [];
+{
+  const stone = M.stone;
+  // 贴墙石体
+  box(.26, 2.55, 3.3, stone, .13, 1.275, 0, fireG);
+  // 左右柱（留出炉口）
+  box(.62, 2.55, .72, stone, .35, 1.275, -1.29, fireG);
+  box(.62, 2.55, .72, stone, .35, 1.275, 1.29, fireG);
+  // 上楣
+  box(.62, 1.18, 1.9, stone, .35, 1.96, 0, fireG);
+  // 炉膛内壁（黑）
+  const dk = std({ color: 0x140e09, roughness: 1 });
+  box(.05, 1.38, 1.86, dk, .21, .69, 0, fireG, false);
+  box(.46, .04, 1.86, dk, .43, .02, 0, fireG, false);
+  box(.46, 1.38, .05, dk, .43, .69, -.92, fireG, false);
+  box(.46, 1.38, .05, dk, .43, .69, .92, fireG, false);
+  // 炉台石
+  box(1.25, .12, 3.6, stone, .62, .06, 0, fireG);
+  // 壁炉架
+  box(.8, .16, 3.75, M.woodDark, .32, 2.63, 0, fireG);
+  // 拱边石
+  for (let i = 0; i < 9; i++) {
+    box(.12, .2, .2, stone, .64, 1.42, -.94 + i * .235, fireG);
+  }
+  // 木柴
+  for (let i = 0; i < 4; i++) {
+    const lg = cyl(.085, .095, 1.0, 7, M.bark, .38, .15 + (i % 2) * .12, -.45 + i * .3, fireG);
+    lg.rotation.x = Math.PI / 2; lg.rotation.z = rnd(-.15, .15);
+  }
+  // 火焰贴图（水滴形）
+  const [fc, fx] = cv(96, 160);
+  fx.clearRect(0, 0, 96, 160);
+  for (let i = 0; i < 3; i++) {
+    const w = 46 - i * 12, h = 130 - i * 22, cx = 48, by = 150;
+    const gg = fx.createRadialGradient(cx, by - h * .35, 2, cx, by - h * .3, h * .62);
+    gg.addColorStop(0, 'rgba(255,252,225,.98)');
+    gg.addColorStop(.25, 'rgba(255,214,120,.92)');
+    gg.addColorStop(.55, 'rgba(255,140,40,.6)');
+    gg.addColorStop(1, 'rgba(210,50,0,0)');
+    fx.fillStyle = gg;
+    fx.beginPath();
+    fx.moveTo(cx, by - h);
+    fx.bezierCurveTo(cx + w * .9, by - h * .55, cx + w * .55, by, cx, by);
+    fx.bezierCurveTo(cx - w * .55, by, cx - w * .9, by - h * .55, cx, by - h);
+    fx.fill();
+  }
+  const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 9; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: ft, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55
+    }));
+    sp.position.set(.33 + rnd(-.03, .03), .44, -.66 + i * .165);
+    sp.scale.set(rnd(.2, .32), rnd(.42, .66), 1);
+    sp.userData = { ph: rnd(0, 6.28), sp: rnd(2.2, 4.5), base: sp.scale.y, x: sp.position.x, y: sp.position.y, z: sp.position.z };
+    fireG.add(sp); flames.push(sp);
+  }
+  // 炭火
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(rnd(.04, .08), 6, 5),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(rnd(.04, .09), 1, rnd(.32, .5)) }));
+    s.position.set(.38, .12, -.5 + i * .17); s.scale.y = .55;
+    fireG.add(s);
+  }
+  // 火星
+  for (let i = 0; i < 14; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(.014, 5, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffb050 }));
+    s.position.set(.38 + rnd(-.06, .06), rnd(.3, .85), rnd(-.7, .7));
+    s.userData = { sp: rnd(.4, 1.1), ph: rnd(0, 6.28) };
+    fireG.add(s); fireSparks.push(s);
+  }
+  // 火光
+  const fl = new THREE.PointLight(0xff8a3a, 15, 9, 2);
+  fl.position.set(.7, .7, 0);
+  fireG.add(fl);
+  fireG.userData.light = fl;
+  // 壁炉架上的蜡烛
+  for (let i = 0; i < 2; i++) {
+    cyl(.05, .055, .28, 10, M.wax, .3, 2.85, -.85 + i * 1.7, fireG);
+    const flm = new THREE.Mesh(new THREE.SphereGeometry(.026, 6, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffd07a }));
+    flm.position.set(.3, 3.02, -.85 + i * 1.7); fireG.add(flm);
+    chandUserFlames.push(flm);
+  }
+  // 壁炉挂袜（挂在架前）
+  const sockCol = [0xb03a30, 0x2f6b4a, 0xe0d6bf];
+  for (let i = 0; i < 3; i++) {
+    const s = group(.72, 2.34, -.95 + i * .95);
+    s.rotation.z = -.06;
+    box(.13, .4, .22, std({ color: sockCol[i], roughness: .95 }), 0, -.2, 0, s);
+    box(.13, .16, .3, std({ color: sockCol[i], roughness: .95 }), 0, -.38, .07, s);
+    box(.15, .06, .26, std({ color: 0xf2ead8, roughness: 1 }), 0, .02, 0, s);
+    fireG.add(s);
+  }
+}
+shadowAll(fireG);
+hot(fireG, '壁炉 · 添一根柴', 'fire');
+
+/* --- 壁炉上方挂画 --- */
+function painting(w, h, kind, x, y, z, rotY, parent) {
+  const g = group(x, y, z, parent);
+  g.rotation.y = rotY;
+  const frame = box(w + .16, h + .16, .07, M.gold, 0, 0, 0, g);
+  const cv2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({ map: T(paintCanvas(kind)), roughness: .8 }));
+  cv2.position.z = .04; g.add(cv2);
+  const inner = box(w + .05, h + .05, .03, M.woodDark, 0, 0, .02, g, false, false);
+  return g;
+}
+painting(1.5, 1.05, 'cabin', -IH.x + .36, 2.95, -1.0, Math.PI / 2);
+painting(1.1, .85, 'tree', -IH.x + .3, 1.9, -4.2, Math.PI / 2);
+painting(1.3, .95, 'cabin', 0, 2.75, IH.z - .06, Math.PI);
+
+/* --- 沙发（面向壁炉） --- */
+const sofaG = group(-1.9, 0, -1.0);
+{
+  const bodyM = M.fabricGreen;
+  box(1.0, .34, 2.9, bodyM, 0, .42, 0, sofaG);            // 座基
+  box(.22, .82, 2.9, bodyM, .44, .86, 0, sofaG);           // 靠背
+  box(1.0, .22, .26, bodyM, 0, .82, -1.32, sofaG);         // 扶手
+  box(1.0, .22, .26, bodyM, 0, .82, 1.32, sofaG);
+  // 坐垫
+  for (let i = -1; i <= 1; i++) {
+    box(.92, .2, .9, M.fabricGreen, .02, .62, i * .95, sofaG);
+  }
+  // 抱枕
+  const p1 = box(.24, .42, .42, M.fabricRed, .34, .86, -.95, sofaG);
+  p1.rotation.z = .18;
+  const p2 = box(.22, .4, .4, M.fabricCream, .34, .84, .95, sofaG);
+  p2.rotation.z = -.15;
+  // 沙发腿
+  for (const sx of [-.4, .4]) for (const sz of [-1.3, 1.3]) cyl(.05, .05, .26, 6, M.woodDark, sx, .13, sz, sofaG);
+}
+shadowAll(sofaG);
+addCol(-1.9, -1.0, 1.3, 3.1);
+hot(sofaG, '坐一会儿', 'sofa');
+
+/* --- 茶几 --- */
+const tableG = group(-3.75, 0, -1.0);
+{
+  box(1.5, .1, 2.1, M.woodLight, 0, .56, 0, tableG);
+  for (const sx of [-.6, .6]) for (const sz of [-.9, .9]) box(.1, .56, .1, M.woodLight, sx, .28, sz, tableG);
+  box(1.3, .06, 1.9, M.woodLight, 0, .28, 0, tableG);
+  // 热可可
+  const mug = cyl(.075, .065, .12, 14, std({ color: 0xf1e7d6, roughness: .35 }), .3, .68, .5, tableG);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(.05, .014, 6, 12), std({ color: 0xf1e7d6, roughness: .35 }));
+  handle.position.set(.38, .68, .5); handle.rotation.y = Math.PI / 2; tableG.add(handle);
+  const steamM = new THREE.MeshBasicMaterial({ color: 0xdfe8f5, transparent: true, opacity: .16 });
+  // 书
+  const bk = box(.34, .05, .46, std({ color: 0x7a2f2f, roughness: .85 }), -.28, .62, -.35, tableG);
+  const bk2 = box(.32, .04, .44, std({ color: 0x2f4a6b, roughness: .85 }), -.28, .66, -.33, tableG);
+  bk2.rotation.y = .1;
+  // 松果盘
+  const plate = cyl(.22, .2, .04, 18, M.brass, .05, .62, -.75, tableG);
+  for (let i = 0; i < 4; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.06, 7, 6), M.bark);
+    p.position.set(.05 + rnd(-.1, .1), .66, -.75 + rnd(-.1, .1)); p.scale.y = 1.5; tableG.add(p);
+  }
+}
+shadowAll(tableG);
+addCol(-3.75, -1.0, 1.7, 2.3);
+
+/* --- 单人扶手椅（侧向壁炉） --- */
+function armchair(x, z, rotY) {
+  const g = group(x, 0, z); g.rotation.y = rotY;
+  box(.95, .32, .95, M.fabricRed, 0, .4, 0, g);
+  box(.95, .78, .2, M.fabricRed, 0, .82, -.4, g);
+  box(.18, .3, .95, std({ color: 0x6e2222, roughness: .95 }), -.42, .74, 0, g);
+  box(.18, .3, .95, std({ color: 0x6e2222, roughness: .95 }), .42, .74, 0, g);
+  box(.8, .16, .78, M.fabricRed, 0, .58, .04, g);
+  for (const sx of [-.36, .36]) for (const sz of [-.36, .36]) cyl(.045, .045, .24, 6, M.woodDark, sx, .12, sz, g);
+  shadowAll(g);
+  addCol(x, z, 1.2, 1.2);
+  return g;
+}
+armchair(-3.4, 1.55, Math.PI * .82);
+const chair2 = armchair(-3.4, -3.45, Math.PI * .18);
+hot(chair2, '椅子 · 靠一会儿', 'sofa');
+
+/* --- 书桌（左前角，桌上放着那封信） --- */
+const deskG = group(-IH.x + .95, 0, 3.35);
+deskG.rotation.y = Math.PI / 2;
+{
+  box(2.2, .09, 1.05, M.woodLight, 0, .78, 0, deskG);
+  box(2.1, .68, .95, M.wood, 0, .42, 0, deskG);
+  // 抽屉
+  for (let i = -1; i <= 1; i++) {
+    box(.6, .2, .04, M.woodLight, i * .68, .58, .49, deskG);
+    const k = new THREE.Mesh(new THREE.SphereGeometry(.028, 8, 6), M.brass);
+    k.position.set(i * .68, .58, .53); deskG.add(k);
+  }
+  // 桌腿
+  for (const sx of [-1, 1]) for (const sz of [-.44, .44]) box(.09, .78, .09, M.wood, sx * 1.0, .39, sz, deskG);
+  // 台灯
+  const lampG = group(-.75, .82, -.22);
+  cyl(.16, .19, .05, 18, M.brass, 0, .02, 0, lampG);
+  cyl(.025, .025, .34, 8, M.brass, 0, .2, 0, lampG);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .26, 20, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0xf6e3c0, roughness: .8, side: THREE.DoubleSide,
+      emissive: 0xffbe6a, emissiveIntensity: .55, transparent: true, opacity: .95
+    }));
+  shade.position.y = .45; shade.rotation.x = Math.PI; lampG.add(shade);
+  const bulb = new THREE.PointLight(0xffc078, 9, 5.5, 2);
+  bulb.position.y = .42; lampG.add(bulb);
+  lampG.userData.light = bulb;
+  lampG.userData.shade = shade;
+  deskG.add(lampG);
+  deskG.userData.lamp = lampG;
+  // 书与纸
+  box(.42, .06, .3, std({ color: 0x3c5a3f, roughness: .9 }), .35, .84, -.22, deskG);
+  box(.4, .05, .28, std({ color: 0x6b3a2a, roughness: .9 }), .36, .89, -.2, deskG).rotation.y = .08;
+  // 墨水瓶 + 羽毛笔
+  cyl(.05, .05, .09, 10, new THREE.MeshPhysicalMaterial({ color: 0x1d2a3a, roughness: .1, metalness: .2 }), .78, .87, .26, deskG);
+  const quill = cyl(.004, .012, .34, 5, M.woodLight, .8, 1.02, .26, deskG);
+  quill.rotation.z = .22;
+  // 椅子
+  const ch = group(0, 0, .78);
+  box(.62, .07, .6, M.wood, 0, .46, 0, ch);
+  box(.62, .62, .07, M.wood, 0, .8, -.26, ch);
+  for (const sx of [-.27, .27]) for (const sz of [-.24, .24]) box(.06, .46, .06, M.wood, sx, .23, sz, ch);
+  deskG.add(ch);
+}
+shadowAll(deskG);
+addCol(-IH.x + .95, 3.35, 1.2, 2.3);
+hot(deskG, '书桌 · 台灯', 'lamp');
+
+/* --- 那封信（桌面上的信封 + 蜡封） --- */
+const letterEnv = group(.12, .86, .12, deskG);
+{
+  const paperM = std({ color: 0xf2e6cc, roughness: .88 });
+  const env = box(.62, .012, .42, paperM, 0, 0, 0, letterEnv);
+  // 信封翻盖
+  const flap = new THREE.Mesh(new THREE.CylinderGeometry(.001, .001, 1, 3), paperM);
+  const sh = new THREE.Shape();
+  sh.moveTo(-.31, 0); sh.lineTo(.31, 0); sh.lineTo(0, .17); sh.lineTo(-.31, 0);
+  const fl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .006, bevelEnabled: false }), paperM);
+  fl.rotation.x = -Math.PI / 2; fl.position.set(0, .008, .2);
+  letterEnv.add(fl);
+  // 红线
+  box(.62, .002, .012, std({ color: 0xb03a30, roughness: 1 }), 0, .01, -.16, letterEnv);
+  box(.62, .002, .012, std({ color: 0xb03a30, roughness: 1 }), 0, .01, .15, letterEnv);
+  // 蜡封
+  const seal = cyl(.075, .075, .022, 18, std({ color: 0x8e2320, roughness: .45, metalness: .1 }), 0, .018, .02, letterEnv);
+  const sg = new THREE.Mesh(new THREE.TorusGeometry(.032, .008, 6, 14), std({ color: 0x6d1a18, roughness: .5 }));
+  sg.rotation.x = Math.PI / 2; sg.position.set(0, .03, .02); letterEnv.add(sg);
+  // 微光
+  const gl = new THREE.PointLight(0xffe0a0, 1.6, 1.6, 2);
+  gl.position.set(0, .18, 0); letterEnv.add(gl);
+  letterEnv.userData.glow = gl;
+}
+letterEnv.rotation.y = -.28;
+hot(letterEnv, '拆开这封信', 'letter');
+
+/* --- 书架（后墙） --- */
+const shelfG = group(2.6, 0, -IH.z + .28);
+{
+  // 框架（空心）
+  box(.1, 2.5, .34, M.woodDark, -1.2, 1.25, 0, shelfG);
+  box(.1, 2.5, .34, M.woodDark, 1.2, 1.25, 0, shelfG);
+  box(2.5, .1, .34, M.woodDark, 0, 2.45, 0, shelfG);
+  box(2.5, .1, .34, M.woodDark, 0, .05, 0, shelfG);
+  box(2.5, .12, .06, M.wood, 0, 1.3, -.13, shelfG);
+  box(2.4, 2.4, .04, std({ color: 0x2a1a10, roughness: 1 }), 0, 1.25, -.15, shelfG, false, true);
+  for (let s = 0; s < 4; s++) {
+    box(2.3, .06, .3, M.wood, 0, .42 + s * .55, .02, shelfG);
+    let bx = -1.05;
+    while (bx < 1.02) {
+      const bw = rnd(.06, .13), bh = rnd(.26, .42);
+      const bk = box(bw, bh, rnd(.2, .27), std({
+        color: pick([0x6b2323, 0x2d4a3a, 0x2b3a5a, 0x7a5a2a, 0x4a2a4a, 0xd8cdb4, 0x35505a]),
+        roughness: .85
+      }), bx, .45 + s * .55 + bh / 2, .03, shelfG);
+      bx += bw + .012;
+    }
+  }
+  // 顶上小摆件
+  const pot = cyl(.09, .07, .14, 12, std({ color: 0xb8693a, roughness: .8 }), -.8, 2.6, .02, shelfG);
+  for (let i = 0; i < 5; i++) {
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 5), M.needle2);
+    lf.position.set(-.8 + rnd(-.06, .06), 2.72 + rnd(0, .1), rnd(-.06, .06)); shelfG.add(lf);
+  }
+  cyl(.05, .05, .1, 10, M.brass, .55, 2.56, .02, shelfG);
+}
+shadowAll(shelfG);
+addCol(2.6, -IH.z + .28, 2.6, .5);
+
+/* --- 餐桌 + 椅子（右前） --- */
+const dining = group(4.15, 0, 2.55);
+{
+  box(2.9, .1, 1.5, M.woodLight, 0, .78, 0, dining);
+  for (const sx of [-1.3, 1.3]) for (const sz of [-.62, .62]) box(.12, .78, .12, M.wood, sx, .39, sz, dining);
+  box(2.7, .08, 1.3, M.wood, 0, .3, 0, dining);
+  // 桌布
+  const cloth = box(3.0, .02, 1.06, std({ map: T(fabricCanvas('#b8322e'), 3, 1), roughness: .95 }), 0, .835, 0, dining);
+  // 烛台
+  cyl(.09, .11, .04, 16, M.brass, 0, .85, 0, dining);
+  cyl(.032, .035, .30, 10, M.wax, -.09, 1.02, 0, dining);
+  cyl(.032, .035, .24, 10, M.wax, .09, .99, 0, dining);
+  for (const cx of [-.09, .09]) {
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(.026, 7, 6), new THREE.MeshBasicMaterial({ color: 0xffcf86 }));
+    fl.position.set(cx, cx < 0 ? 1.2 : 1.14, 0); fl.userData.ph = rnd(0, 6.28); dining.add(fl);
+    chandUserFlames.push(fl);
+  }
+  // 三个盘子
+  for (let i = 0; i < 3; i++) {
+    const pl = cyl(.16, .15, .018, 20, std({ color: 0xf3ecdc, roughness: .3 }), -1.0 + i * 1.0, .85, .34, dining);
+  }
+  // 椅子
+  for (let i = 0; i < 3; i++) {
+    const ch = group(-1.0 + i * 1.0, 0, -.95);
+    box(.52, .06, .5, M.wood, 0, .46, 0, ch);
+    box(.52, .58, .06, M.wood, 0, .78, -.22, ch);
+    for (const sx of [-.22, .22]) for (const sz of [-.2, .2]) box(.05, .46, .05, M.wood, sx, .23, sz, ch);
+    dining.add(ch);
+  }
+  for (let i = 0; i < 2; i++) {
+    const ch = group(-1.0 + i * 2.0, 0, .95);
+    box(.52, .06, .5, M.wood, 0, .46, 0, ch);
+    box(.52, .58, .06, M.wood, 0, .78, .22, ch);
+    for (const sx of [-.22, .22]) for (const sz of [-.2, .2]) box(.05, .46, .05, M.wood, sx, .23, sz, ch);
+    dining.add(ch);
+  }
+}
+shadowAll(dining);
+addCol(4.15, 2.55, 3.2, 2.0);
+
+/* --- 吊灯 --- */
+const chand = group(0, H - .05, .2);
+{
+  cyl(.02, .02, .5, 6, M.iron, 0, -.25, 0, chand);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.55, .035, 8, 28), M.iron);
+  ring.rotation.x = Math.PI / 2; ring.position.y = -.55; chand.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(.34, .03, 8, 24), M.iron);
+  ring2.rotation.x = Math.PI / 2; ring2.position.y = -.25; chand.add(ring2);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * 6.283, r = i % 2 ? .34 : .55;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    cyl(.022, .022, .22, 6, M.iron, x, -.45, z, chand);
+    cyl(.05, .055, .045, 10, M.brass, x, -.33, z, chand);
+    cyl(.032, .034, .2, 8, M.wax, x, -.22, z, chand);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(.032, 7, 6), new THREE.MeshBasicMaterial({ color: 0xffd28a }));
+    fl.position.set(x, -.1, z); fl.userData.ph = rnd(0, 6.28); chand.add(fl);
+    chandUserFlames.push(fl);
+  }
+  // 鹿角装饰
+  for (let i = 0; i < 3; i++) {
+    const br = cyl(.018, .026, .6, 5, M.woodLight, 0, -.3, 0, chand);
+    br.rotation.z = (i - 1) * .5; br.position.x = (i - 1) * .18;
+  }
+}
+
+/* 门内挂着的灯串（沿屋顶梁） */
+{
+  const pts = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const x = -W / 2 + .4 + t * (W - .8);
+    const z = -IH.z + .3;
+    pts.push(new THREE.Vector3(x, H - .28 - Math.sin(t * Math.PI * 6) * .16, z));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.PointsMaterial({
+    color: 0xffd79a, size: .12, sizeAttenuation: true, transparent: true, opacity: .95,
+    map: (() => {
+      const [c, x] = cv(64, 64);
+      const g = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,246,220,1)'); g.addColorStop(.35, 'rgba(255,200,120,.8)'); g.addColorStop(1, 'rgba(255,180,90,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    })(),
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const p = new THREE.Points(geo, mat);
+  scene.add(p);
+}
+
+/* =====================================================================
+   圣诞树 + 礼物
+   ===================================================================== */
+const treeG = group(3.45, 0, -3.25);
+const TREE_H = 3.75, TREE_R = 1.45;
+const ornList = [];
+{
+  cyl(.11, .16, .7, 8, M.bark, 0, .35, 0, treeG);
+  const skirt = cyl(.95, 1.0, .06, 26, M.fabricRed, 0, .05, 0, treeG);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(.99, .035, 6, 30), M.fabricCream);
+  trim.rotation.x = Math.PI / 2; trim.position.y = .08; treeG.add(trim);
+  const layers = 10;
+  for (let i = 0; i < layers; i++) {
+    const t = i / (layers - 1);
+    const y = .45 + t * (TREE_H - .45);
+    const r = TREE_R * (1 - t * .92) + .1;
+    const h = .95 - t * .3;
+    const g = new THREE.ConeGeometry(r, h, 13, 1, false);
+    const pos = g.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const px = pos.getX(v), py = pos.getY(v), pz = pos.getZ(v);
+      const j = (Math.random() - .5) * .1 * (1 - t * .3);
+      pos.setXYZ(v, px + j, py + (Math.random() - .5) * .05, pz + j);
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, i % 2 ? M.needle : M.needle2);
+    m.position.y = y + h / 2 - .45;
+    m.rotation.y = rnd(0, 6.283);
+    m.castShadow = true; m.receiveShadow = true;
+    treeG.add(m);
+  }
+  cyl(.02, .06, .5, 6, M.bark, 0, TREE_H + .1, 0, treeG);
+
+  const ornMat = c => std({ color: c, roughness: .18, metalness: .95, envMapIntensity: 1.6 });
+  const cols = [0xc0392b, 0xd4a448, 0xe8e2d4, 0x2f6b4a, 0x8e2f4a, 0xb87333];
+  for (let i = 0; i < 62; i++) {
+    const y = rnd(.55, TREE_H - .15);
+    const t = (y - .45) / (TREE_H - .45);
+    const rmax = TREE_R * (1 - t * .93);
+    const r = rmax * rnd(.74, .96);
+    const a = rnd(0, 6.283);
+    const s = rnd(.055, .095);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(s, 14, 12), ornMat(pick(cols)));
+    b.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    b.castShadow = true;
+    treeG.add(b); ornList.push(b);
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .07, 4), M.brass);
+    str.position.set(b.position.x, y + s + .03, b.position.z); treeG.add(str);
+  }
+  for (let i = 0; i < 16; i++) {
+    const y = rnd(.6, TREE_H - .3), t = (y - .45) / (TREE_H - .45);
+    const r = TREE_R * (1 - t * .93) * rnd(.8, .98), a = rnd(0, 6.283);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), M.gold);
+    b.position.set(Math.cos(a) * r, y, Math.sin(a) * r); treeG.add(b); ornList.push(b);
+  }
+  const lp = [];
+  const turns = 7;
+  for (let i = 0; i <= 260; i++) {
+    const p = i / 260;
+    const y = .5 + p * (TREE_H - .6);
+    const t = (y - .45) / (TREE_H - .45);
+    const r = TREE_R * (1 - t * .93) * 1.02;
+    const a = p * turns * 6.283 + 1.2;
+    lp.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  const [lcc, lcx] = cv(64, 64);
+  const lg = lcx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  lg.addColorStop(0, 'rgba(255,250,225,1)');
+  lg.addColorStop(.28, 'rgba(255,214,140,.95)');
+  lg.addColorStop(.6, 'rgba(255,170,80,.4)');
+  lg.addColorStop(1, 'rgba(255,150,60,0)');
+  lcx.fillStyle = lg; lcx.fillRect(0, 0, 64, 64);
+  const lt = new THREE.CanvasTexture(lcc); lt.colorSpace = THREE.SRGBColorSpace;
+  const lmat = new THREE.PointsMaterial({
+    color: 0xffdca8, size: .11, map: lt, transparent: true, opacity: .95,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+  });
+  treeG.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(lp), lmat));
+  treeG.userData.lmat = lmat;
+
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? .09 : .22, a = i * Math.PI / 5 - Math.PI / 2;
+    i ? starShape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : starShape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: .04, bevelEnabled: false }),
+    new THREE.MeshStandardMaterial({ color: 0xffd479, emissive: 0xffb43c, emissiveIntensity: 1.6, metalness: 1, roughness: .25 }));
+  star.position.set(0, TREE_H + .32, 0);
+  treeG.add(star);
+  const starLight = new THREE.PointLight(0xffcf7a, 6, 4, 2);
+  starLight.position.set(0, TREE_H + .3, 0); treeG.add(starLight);
+  treeG.userData.star = star;
+  treeG.userData.starLight = starLight;
+  const tl = new THREE.PointLight(0xffc888, 10, 7, 2);
+  tl.position.set(0, 1.9, .6); treeG.add(tl);
+}
+shadowAll(treeG);
+addCol(3.45, -3.25, 3.2, 3.2);
+hot(treeG, '圣诞树 · 点亮彩灯', 'tree');
+
+/* 礼物盒 */
+const wrapMats = [
+  std({ map: T(wrapCanvas('#b5322c', '#f0d9a8', 'snow')), roughness: .55 }),
+  std({ map: T(wrapCanvas('#2f5f45', '#d8c48a', 'stripe')), roughness: .55 }),
+  std({ map: T(wrapCanvas('#d9c69a', '#a8382f', 'dot')), roughness: .6 }),
+  std({ map: T(wrapCanvas('#8e2f4a', '#f2dcc0', 'star')), roughness: .55 }),
+  std({ map: T(wrapCanvas('#243a63', '#c8b06a', 'dot')), roughness: .55 }),
+  std({ map: T(wrapCanvas('#f0e6d0', '#b5322c', 'stripe')), roughness: .6 }),
+];
+const ribbonMat = std({ color: 0xd8b263, roughness: .32, metalness: .55 });
+
+function gift(x, z, w, h, d, rot = 0, parent = treeG, matIdx = -1) {
+  const g = group(x, 0, z, parent);
+  g.rotation.y = rot;
+  const m = matIdx >= 0 ? wrapMats[matIdx % wrapMats.length] : pick(wrapMats);
+  box(w, h, d, m, 0, h / 2, 0, g);
+  box(w * 1.01, h * 1.005, .045, ribbonMat, 0, h / 2, 0, g);
+  box(.045, h * 1.005, d * 1.01, ribbonMat, 0, h / 2, 0, g);
+  for (const sx of [-1, 1]) {
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(w * .13, .022, 6, 12), ribbonMat);
+    bow.position.set(sx * w * .13, h + .02, 0);
+    bow.rotation.y = Math.PI / 2; bow.rotation.z = sx * .5;
+    g.add(bow);
+  }
+  shadowAll(g);
+  return g;
+}
+const gifts = [];
+gifts.push(gift(-1.35, .55, .62, .5, .48, .2, treeG, 0));
+gifts.push(gift(-.55, .95, .48, .34, .42, -.35, treeG, 1));
+gifts.push(gift(.35, .85, .7, .42, .55, .12, treeG, 3));
+gifts.push(gift(1.2, .35, .5, .62, .5, -.2, treeG, 4));
+gifts.push(gift(-1.5, -.35, .72, .38, .6, .1, treeG, 1));
+gifts.push(gift(.95, -.45, .55, .3, .45, .5, treeG, 5));
+gifts.push(gift(-.35, -.55, .46, .26, .4, -.15, treeG, 2));
+gifts.push(gift(1.62, -.15, .38, .46, .34, .3, treeG, 0));
+const giftsOnTable = [
+  gift(.62, .22, .24, .18, .24, .3, dining, 0),
+  gift(-.62, .5, .3, .22, .26, -.25, dining, 3),
+  gift(.05, -.35, .2, .16, .2, .1, tableG, 1),
+];
+gifts.push(...giftsOnTable);
+hot(gifts[0], '礼物 · 摇一摇', 'gift');
+hot(gifts[3], '礼物 · 摇一摇', 'gift');
+hot(giftsOnTable[1], '礼物 · 摇一摇', 'gift');
+
+/* 挂袜排（前墙内侧） */
+for (let i = 0; i < 4; i++) {
+  const g = group(-4.2 + i * .75, 2.25, IH.z + .02);
+  const col = [0xb03a30, 0x2f6b4a, 0xe0d6bf, 0x8e2f4a][i];
+  box(.28, .4, .1, std({ color: col, roughness: .96 }), 0, 0, 0, g);
+  box(.28, .16, .22, std({ color: col, roughness: .96 }), 0, -.19, .06, g);
+  box(.3, .06, .11, std({ color: 0xf4ecdc, roughness: 1 }), 0, .2, 0, g);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(.035, .008, 5, 10), M.brass);
+  hook.position.set(0, .25, 0); g.add(hook);
+  shadowAll(g);
+}
+
+/* =====================================================================
+   天空 / 户外
+   ===================================================================== */
+{
+  const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `
       varying vec3 vP;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       void main(){
         vec3 d = normalize(vP);
-        float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 horizon = vec3(0.52, 0.26, 0.44);
-        vec3 mid     = vec3(0.15, 0.10, 0.30);
-        vec3 top     = vec3(0.02, 0.02, 0.09);
-        vec3 col = mix(horizon, mid, smoothstep(0.46, 0.68, h));
-        col = mix(col, top, smoothstep(0.62, 1.0, h));
-        float glow = pow(max(0.0, 1.0 - abs(d.x + 0.55) * 1.6 - abs(d.y - 0.05) * 2.0), 4.0);
-        col += vec3(1.0, 0.55, 0.42) * glow * 0.20;
-        gl_FragColor = vec4(col, 1.0);
+        float h = clamp(d.y*0.5+0.5,0.0,1.0);
+        vec3 top = vec3(0.030,0.040,0.100);
+        vec3 mid = vec3(0.120,0.085,0.210);
+        vec3 low = vec3(0.340,0.190,0.290);
+        vec3 hor = vec3(0.560,0.330,0.330);
+        vec3 col = mix(hor,low,smoothstep(0.42,0.54,h));
+        col = mix(col,mid,smoothstep(0.52,0.68,h));
+        col = mix(col,top,smoothstep(0.66,0.95,h));
+        col += vec3(0.012,0.010,0.020)*hash(floor(d.xz*46.0))*smoothstep(0.62,1.0,h);
+        gl_FragColor = vec4(col,1.0);
       }`
-  })
-);
-scene.add(sky);
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(230, 32, 24), skyMat);
+  sky.frustumCulled = false;
+  scene.add(sky);
+}
 
-/* 星星 */
-(() => {
-  const n = 900, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const t = rand() * Math.PI * 2, p = Math.acos(rr(0.02, 1));
-    const r = 620;
-    pos[i * 3] = Math.sin(p) * Math.cos(t) * r;
-    pos[i * 3 + 1] = Math.cos(p) * r;
-    pos[i * 3 + 2] = Math.sin(p) * Math.sin(t) * r;
-    const b = rr(.5, 1);
-    col[i * 3] = b * .92; col[i * 3 + 1] = b * .96; col[i * 3 + 2] = b;
+/* 星空 */
+const starMat = (() => {
+  const N = 1400, pos = new Float32Array(N * 3), sz = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const th = Math.random() * 6.283, ph = Math.acos(rnd(-0.03, 1)), r = 200;
+    pos[i * 3] = Math.sin(ph) * Math.cos(th) * r;
+    pos[i * 3 + 1] = Math.cos(ph) * r;
+    pos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
+    sz[i] = rnd(.5, 2.1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.9, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: .85, depthWrite: false })));
+  g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 } },
+    vertexShader: `
+      attribute float aSize; varying float vA; uniform float uT;
+      void main(){
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);
+        gl_PointSize = aSize*1.7;
+        vA = 0.55+0.45*sin(uT*1.7+position.x*0.05+position.z*0.03);
+      }`,
+    fragmentShader: `
+      varying float vA;
+      void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c);
+        gl_FragColor = vec4(vec3(0.86,0.91,1.0), smoothstep(0.5,0.0,d)*vA); }`
+  });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  scene.add(p);
+  return m;
 })();
 
 /* 极光 */
-const auroraMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 } },
-  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `
-    varying vec2 vUv; uniform float uTime;
-    void main(){
-      vec2 uv = vUv; float t = uTime * 0.05;
-      float band = 0.0;
-      for (int i = 0; i < 3; i++){
-        float fi = float(i);
-        float y = 0.46 + fi * 0.095 + 0.055 * sin(uv.x * 5.0 + t * 3.0 + fi * 2.1) + 0.02 * sin(uv.x * 17.0 - t * 5.0 + fi);
-        float d = abs(uv.y - y);
-        band += 0.045 / (d + 0.04) * (0.55 + 0.45 * sin(uv.x * 9.0 + t * 4.0 + fi * 1.7));
-      }
-      vec3 col = mix(vec3(0.28, 1.1, 0.68), vec3(0.62, 0.46, 1.1), smoothstep(0.4, 0.82, uv.y));
-      float env = smoothstep(0.34, 0.47, uv.y) * smoothstep(0.96, 0.74, uv.y);
-      float a = clamp(band * 0.5, 0.0, 1.0) * env;
-      gl_FragColor = vec4(col, a * 0.62);
-    }`
-});
-const aurora = new THREE.Mesh(new THREE.CylinderGeometry(420, 460, 300, 72, 1, true), auroraMat);
-aurora.position.y = 120;
-aurora.rotation.y = 0.6;
-scene.add(aurora);
+const auroraMat = (() => {
+  const g = new THREE.CylinderGeometry(118, 148, 72, 64, 1, true, 0, Math.PI * 1.35);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float uT;
+      void main(){
+        float band = smoothstep(0.0,0.38,vUv.y)*smoothstep(1.0,0.42,vUv.y);
+        float wave = 0.55+0.45*sin(vUv.x*9.0+uT*0.5+sin(vUv.y*6.0-uT*0.3)*1.6);
+        float veil = pow(wave,2.4);
+        vec3 col = mix(vec3(0.28,0.95,0.62), vec3(0.36,0.55,0.98), smoothstep(0.2,0.9,vUv.y));
+        gl_FragColor = vec4(col, band*veil*0.26);
+      }`
+  });
+  const aur = new THREE.Mesh(g, m);
+  aur.position.y = 34; aur.rotation.y = -0.6; aur.frustumCulled = false;
+  scene.add(aur);
+  return m;
+})();
 
 /* 月亮 */
-const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfdf6e3 }));
-moon.position.set(-250, 150, -360);
-scene.add(moon);
-const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0xbcd4ff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
-moonGlow.position.copy(moon.position);
-moonGlow.scale.set(46, 46, 1);
-scene.add(moonGlow);
-
-/* --------------------------- 通用建模函数 --------------------------- */
-function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
-  parent.add(m);
-  return m;
+{
+  const mg = group(62, 44, -86);
+  const [c, x] = cv(128, 128);
+  const g = x.createRadialGradient(58, 56, 8, 64, 64, 62);
+  g.addColorStop(0, '#fffdf6'); g.addColorStop(.7, '#f2ead6'); g.addColorStop(1, '#e2d4b8');
+  x.fillStyle = g; x.beginPath(); x.arc(64, 64, 62, 0, 6.3); x.fill();
+  for (let i = 0; i < 14; i++) {
+    x.fillStyle = `rgba(186,176,156,${rnd(.08, .28).toFixed(2)})`;
+    x.beginPath(); x.arc(rnd(24, 104), rnd(24, 104), rnd(3, 10), 0, 6.3); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  mg.add(new THREE.Mesh(new THREE.CircleGeometry(5.5, 40), new THREE.MeshBasicMaterial({ map: t, transparent: true })));
+  const [gc, gx] = cv(128, 128);
+  const gg = gx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  gg.addColorStop(0, 'rgba(216,232,255,.5)'); gg.addColorStop(.45, 'rgba(186,212,255,.12)'); gg.addColorStop(1, 'rgba(180,205,255,0)');
+  gx.fillStyle = gg; gx.fillRect(0, 0, 128, 128);
+  const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(30, 30),
+    new THREE.MeshBasicMaterial({ map: gt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  gl.position.z = -.4; mg.add(gl);
+  mg.lookAt(0, 1, 0);
+  scene.add(mg);
 }
-function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, seg = 16, parent = scene) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
 
-/* ------------------------------ 雪地 ------------------------------ */
-(() => {
-  const g = new THREE.CircleGeometry(150, 96, 0, Math.PI * 2);
-  const pos = g.attributes.position;
-  for (let i = 1; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i);
-    const d = Math.hypot(x, y);
-    const bump = Math.sin(x * .13) * Math.cos(y * .11) * 0.55 + Math.sin(x * .31 + y * .22) * 0.22;
-    const fade = clamp((d - 9) / 26, 0, 1);
-    pos.setZ(i, bump * fade);
+/* 雪原 */
+{
+  const g = new THREE.CircleGeometry(180, 96);
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z);
+    let y = Math.sin(x * .08) * Math.cos(z * .07) * .18 + Math.sin(x * .31 + z * .23) * .06;
+    if (Math.abs(x) < 2.8 && z > 0 && z < 26) y *= .2;
+    y -= Math.max(0, d - 70) * .05;
+    p.setY(i, y);
   }
   g.computeVertexNormals();
-  const ground = new THREE.Mesh(g, M.snow);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-})();
-
-/* 雪堆 */
-
-/* 通向门口的雪径 */
-(() => {
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 24, 1, 12),
-    new THREE.MeshStandardMaterial({ color: 0xdfe8fb, roughness: .95, transparent: true, opacity: .55 }));
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(0, .012, 13.5);
-  path.receiveShadow = true;
-  scene.add(path);
-})();
-
-/* ------------------------------ 小屋 ------------------------------ */
-const W = 9, D = 7, H = 3.6, PEAK = 7.3, DOOR_W = 2.4, DOOR_H = 2.75;
-const cabin = new THREE.Group();
-scene.add(cabin);
-
-/* 墙体（含门窗开口） */
-function panelWall(w, h, t, mat, win) {
-  const g = new THREE.Group();
-  if (!win) { box(w, h, t, mat, 0, h / 2, 0, g); return g; }
-  const ww = win.w, wh = win.h, wy = win.y;
-  const side = (w - ww) / 2;
-  box(side, h, t, mat, -(ww / 2 + side / 2), h / 2, 0, g);
-  box(side, h, t, mat, (ww / 2 + side / 2), h / 2, 0, g);
-  const below = wy - wh / 2, above = h - (wy + wh / 2);
-  if (below > 0) box(ww, below, t, mat, 0, below / 2, 0, g);
-  if (above > 0) box(ww, above, t, mat, 0, wy + wh / 2 + above / 2, 0, g);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), M.warmGlass);
-  glass.position.set(0, wy, t / 2 + .02); g.add(glass);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshStandardMaterial({ color: 0x0a1024, roughness: .25, metalness: .4, emissive: 0x0b1530, emissiveIntensity: .5 }));
-  back.position.set(0, wy, -t / 2 - .01); back.rotation.y = Math.PI; g.add(back);
-  // 红窗框
-  const fw = .13;
-  box(ww + fw * 2, fw, t * 1.5, M.deepRed, 0, wy + wh / 2, 0, g);
-  box(ww + fw * 2, fw, t * 1.5, M.deepRed, 0, wy - wh / 2, 0, g);
-  box(fw, wh, t * 1.5, M.deepRed, -ww / 2, wy, 0, g);
-  box(fw, wh, t * 1.5, M.deepRed, ww / 2, wy, 0, g);
-  box(fw * .7, wh, t * .9, M.deepRed, 0, wy, 0, g);
-  return g;
+  const m = new THREE.Mesh(g, M.snow);
+  m.receiveShadow = true;
+  scene.add(m);
+}
+/* 门前雪径 */
+{
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 22),
+    std({ color: 0xccd7e7, roughness: .96, transparent: true, opacity: .5 }));
+  r.rotation.x = -Math.PI / 2;
+  r.position.set(.1, .015, D / 2 + 12);
+  r.receiveShadow = true;
+  scene.add(r);
 }
 
-/* 后墙（壁炉所在） */
-box(W, H, .28, M.wood, 0, H / 2, -D / 2 + .14, cabin);
-/* 侧墙 */
-const leftWall = panelWall(D, H, .28, M.wood, { w: 3.0, h: 1.7, y: 2.0 });
-leftWall.rotation.y = Math.PI / 2; leftWall.position.set(-W / 2 + .14, 0, 0); cabin.add(leftWall);
-const rightWall = panelWall(D, H, .28, M.wood, { w: 2.4, h: 1.5, y: 2.0 });
-rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(W / 2 - .14, 0, 0); cabin.add(rightWall);
-
-/* 前墙（带门洞） */
-(() => {
-  const z = D / 2 - .14, side = (W - DOOR_W) / 2;
-  box(side, H, .28, M.wood, -(DOOR_W / 2 + side / 2), H / 2, z, cabin);
-  box(side, H, .28, M.wood, (DOOR_W / 2 + side / 2), H / 2, z, cabin);
-  box(DOOR_W, H - DOOR_H, .28, M.wood, 0, DOOR_H + (H - DOOR_H) / 2, z, cabin);
-  // 门框
-  box(.16, DOOR_H, .34, M.deepRed, -DOOR_W / 2, DOOR_H / 2, z, cabin);
-  box(.16, DOOR_H, .34, M.deepRed, DOOR_W / 2, DOOR_H / 2, z, cabin);
-  box(DOOR_W + .3, .16, .34, M.deepRed, 0, DOOR_H, z, cabin);
-})();
-
-/* 山墙三角 */
-function gable(zPos, flip) {
-  const s = new THREE.Shape();
-  s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(0, PEAK - H); s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: .28, bevelEnabled: false });
-  const m = new THREE.Mesh(geo, M.wood);
-  m.position.set(0, H, zPos - (flip ? 0 : .28));
-  m.rotation.y = flip ? Math.PI : 0;
-  m.castShadow = true; m.receiveShadow = true;
-  cabin.add(m);
-  return m;
-}
-gable(D / 2 - .28, false);
-gable(-D / 2, true);
-
-/* 屋顶 */
-const angle = Math.atan((PEAK - H) / (W / 2));
-const slope = Math.hypot(W / 2, PEAK - H);
-[-1, 1].forEach(side => {
-  const roof = box(slope + .55, .22, D + 1.5, M.wood, 0, 0, 0, cabin);
-  roof.position.set(side * (W / 4), (H + PEAK) / 2 - .06, 0);
-  roof.rotation.z = -side * angle;
-  const snowSlab = box(slope + .62, .34, D + 1.62, M.snowCap, 0, 0, 0, cabin);
-  snowSlab.position.set(side * (W / 4) + side * .04, (H + PEAK) / 2 + .16, 0);
-  snowSlab.rotation.z = -side * angle;
-  snowSlab.castShadow = true; snowSlab.receiveShadow = true;
-});
-/* 屋脊 */
-box(.5, .22, D + 1.7, M.snowCap, 0, PEAK + .12, 0, cabin);
-
-/* 门廊台阶 */
-box(4.0, .34, 2.0, M.woodLight, 0, .17, D / 2 + 1.15, cabin);
-box(3.4, .2, .9, M.woodLight, 0, .44, D / 2 + .45, cabin);
-box(.2, .5, .2, M.woodLight, -1.7, -.05, D / 2 + 2.0, cabin);
-box(.2, .5, .2, M.woodLight, 1.7, -.05, D / 2 + 2.0, cabin);
-
-/* 双开门（自动开合） */
-const doorL = new THREE.Group(), doorR = new THREE.Group();
-const leafGeo = new THREE.BoxGeometry(DOOR_W / 2 - .04, DOOR_H - .08, .1);
-const leafMat = new THREE.MeshStandardMaterial({ map: woodTexture('#7b4a30', '#3d2013', 6), roughness: .7 });
-const l1 = new THREE.Mesh(leafGeo, leafMat); l1.position.x = DOOR_W / 4; l1.castShadow = true; doorL.add(l1);
-const l2 = new THREE.Mesh(leafGeo, leafMat); l2.position.x = -DOOR_W / 4; l2.castShadow = true; doorR.add(l2);
-// 门上的小窗与把手
-[[l1, 1], [l2, -1]].forEach(([leaf, s]) => {
-  const gw = new THREE.Mesh(new THREE.PlaneGeometry(.42, .55), M.warmGlass);
-  gw.position.set(0, .55, .055); leaf.add(gw);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 12), M.gold);
-  knob.position.set(-s * .12, -.15, .07); leaf.add(knob);
-});
-doorL.position.set(-DOOR_W / 2, DOOR_H / 2, D / 2 + .02);
-doorR.position.set(DOOR_W / 2, DOOR_H / 2, D / 2 + .02);
-cabin.add(doorL, doorR);
-
-/* 山墙上的圆窗 */
-(() => {
-  const win = new THREE.Mesh(new THREE.CircleGeometry(.46, 24), M.warmGlass);
-  win.position.set(0, 4.85, D / 2 + .012);
-  cabin.add(win);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.5, .075, 8, 24), M.deepRed);
-  ring.position.set(0, 4.85, D / 2 + .02);
-  cabin.add(ring);
-  const cross1 = box(1.05, .05, .05, M.deepRed, 0, 4.85, D / 2 + .03, cabin);
-  const cross2 = box(.05, 1.05, .05, M.deepRed, 0, 4.85, D / 2 + .03, cabin);
-  cross1.castShadow = cross2.castShadow = false;
-})();
-
-/* 门口的小灯 */
-const porchLamp = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 12), M.warmGlass);
-porchLamp.position.set(DOOR_W / 2 + .5, DOOR_H + .35, D / 2 + .2);
-cabin.add(porchLamp);
-const porchGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0xffb15e, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false }));
-porchGlow.position.copy(porchLamp.position); porchGlow.scale.set(1.6, 1.6, 1);
-cabin.add(porchGlow);
-const porchLight = new THREE.PointLight(0xffb066, 6, 14, 2);
-porchLight.position.set(DOOR_W / 2 + .3, DOOR_H + .2, D / 2 + 1.1);
-cabin.add(porchLight);
-
-/* ------------------------------ 室内 ------------------------------ */
-const room = new THREE.Group();
-cabin.add(room);
-
-/* 地板 */
-const floorTex = M.floor.map.clone();
-floorTex.needsUpdate = true; floorTex.repeat.set(3, 2.4);
-const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: .62 });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - .5, D - .5), floorMat);
-floor.rotation.x = -Math.PI / 2; floor.position.y = .03; floor.receiveShadow = true;
-room.add(floor);
-
-/* 天花板（顺着屋顶） */
-[-1, 1].forEach(side => {
-  const c = box(slope - .1, .12, D - .5, M.woodLight, 0, 0, 0, room);
-  c.position.set(side * (W / 4 - .1), (H + PEAK) / 2 - .22, 0);
-  c.rotation.z = -side * angle;
-  c.receiveShadow = true;
-});
-box(.28, .3, D - .4, M.woodLight, 0, PEAK - .35, 0, room);
-
-/* 地毯 */
-const rug = new THREE.Mesh(new THREE.CircleGeometry(2.5, 40), new THREE.MeshStandardMaterial({ color: 0x6d1f22, roughness: .95 }));
-rug.rotation.x = -Math.PI / 2; rug.position.set(.2, .05, .3); rug.receiveShadow = true;
-room.add(rug);
-
-/* 壁炉 */
-const fireplace = new THREE.Group();
-fireplace.position.set(0, 0, -D / 2 + .55);
-room.add(fireplace);
-box(2.5, 1.75, .62, M.stone, 0, .875, 0, fireplace);
-box(2.9, .16, .82, M.woodLight, 0, 1.83, .05, fireplace);
-// 炉膛
-const hearth = box(1.35, .95, .2, M.black, 0, .52, .3, fireplace);
-hearth.castShadow = false;
-/* 火焰 sprite */
-const flames = [];
-for (let i = 0; i < 9; i++) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: i % 3 === 0 ? 0xffd27a : 0xff8a3a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
-  s.position.set(rr(-.42, .42), rr(.18, .62), .42);
-  const sc = rr(.45, .95);
-  s.scale.set(sc, sc * 1.5, 1);
-  s.userData = { base: sc, ph: rand() * 6.28, sp: rr(1.4, 3) };
-  fireplace.add(s); flames.push(s);
-}
-/* 炉边木头 */
-cyl(.09, .09, .7, M.trunk, -.25, .12, .45, 8, fireplace).rotation.z = Math.PI / 2;
-cyl(.09, .09, .6, M.trunk, .3, .12, .45, 8, fireplace).rotation.z = Math.PI / 2;
-/* 壁炉上的袜子 */
-[-.85, -.3, .3, .85].forEach((x, i) => {
-  const sock = box(.22, .42, .06, i % 2 ? M.red : M.white, x, 1.55, .42, fireplace);
-  sock.rotation.z = rr(-.12, .12);
-});
-/* 壁炉光 */
-fireLight.position.set(0, .9, -D / 2 + 1.2);
-scene.add(fireLight);
-
-/* 圣诞树 */
-const tree = new THREE.Group();
-tree.position.set(2.55, 0, -1.35);
-room.add(tree);
-cyl(.13, .17, .6, M.trunk, 0, .3, 0, 10, tree);
-const layers = [
-  { r: 1.42, h: 1.1, y: 1.0 },
-  { r: 1.12, h: 1.0, y: 1.72 },
-  { r: .82, h: .9, y: 2.4 },
-  { r: .52, h: .8, y: 3.02 }
-];
-layers.forEach(L => {
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(L.r, L.h, 18, 1, true), M.pine);
-  cone.position.y = L.y; cone.castShadow = true; tree.add(cone);
-});
-/* 树顶星 */
-const starMat = new THREE.MeshStandardMaterial({ color: 0xffe6a8, emissive: 0xffb347, emissiveIntensity: 1.3 });
-const star = new THREE.Mesh(new THREE.OctahedronGeometry(.17, 0), starMat);
-star.position.y = 3.62; tree.add(star);
-const starGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0xffc76b, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false }));
-starGlow.position.y = 3.62; starGlow.scale.set(1.1, 1.1, 1); tree.add(starGlow);
-
-/* 树上彩球 */
-(() => {
-  const geo = new THREE.SphereGeometry(.075, 10, 10);
-  const cols = [0xd9a13b, 0xb3241f, 0xf1d7a3, 0x2f7d5a, 0xcf7fb0];
-  for (let i = 0; i < 46; i++) {
-    const y = .8 + rand() * 2.35;
-    const rad = 1.42 * Math.max(0, 1 - (y - .45) / 3.15) * .92 + .05;
-    const a = rand() * Math.PI * 2;
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: .22, metalness: .55, emissive: cols[i % cols.length], emissiveIntensity: .25 }));
-    m.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
-    tree.add(m);
-  }
-})();
-
-/* 树下礼物 */
-const giftCols = [[0xb3241f, 0xd9a13b], [0x2f6d52, 0xf1d7a3], [0x6b3a7d, 0xffd79a], [0xf1d7a3, 0xb3241f], [0x1f4f7a, 0xf1d7a3], [0xc2607f, 0xf7e6c4]];
-const giftSpots = [[1.25, .9], [1.9, .35], [2.4, 1.15], [.95, 1.6], [1.55, 1.75], [2.15, 1.85]];
-giftSpots.forEach((p, i) => {
-  const s = rr(.32, .52);
-  const [c1, c2] = giftCols[i % giftCols.length];
-  const g = new THREE.Group();
-  g.position.set(p[0] - 2.55, s / 2, p[1] - 1.35 + .2);
-  g.rotation.y = rand() * Math.PI;
-  box(s, s * .8, s, new THREE.MeshStandardMaterial({ color: c1, roughness: .55 }), 0, 0, 0, g);
-  box(s * .12, s * .82, s * 1.02, new THREE.MeshStandardMaterial({ color: c2, roughness: .4, metalness: .3 }), 0, 0, 0, g);
-  box(s * 1.02, s * .82, s * .12, new THREE.MeshStandardMaterial({ color: c2, roughness: .4, metalness: .3 }), 0, 0, 0, g);
-  tree.add(g);
-});
-
-/* 床 */
-const bed = new THREE.Group();
-bed.position.set(-3.0, 0, -1.9);
-room.add(bed);
-box(2.3, .28, 1.65, M.woodLight, 0, .42, 0, bed);
-box(2.1, .3, 1.5, M.white, 0, .68, 0, bed);
-box(2.12, .16, .95, new THREE.MeshStandardMaterial({ color: 0x8f2222, roughness: .95 }), 0, .86, .28, bed);
-box(2.2, .55, .12, M.woodLight, 0, .95, -.8, bed);
-[[-.55], [.45]].forEach(([x]) => box(.75, .18, .42, M.white, x, .9, -.55, bed));
-box(2.3, .1, 1.7, M.white, 0, .28, 0, bed);
-
-/* 床头边桌 + 台灯 */
-const nightstand = new THREE.Group();
-nightstand.position.set(-3.85, 0, -.5);
-room.add(nightstand);
-box(.62, .58, .62, M.woodLight, 0, .3, 0, nightstand);
-const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .26, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffb15e, emissiveIntensity: 1.8, side: THREE.DoubleSide }));
-lampShade.position.set(0, .82, 0); nightstand.add(lampShade);
-cyl(.02, .02, .34, M.metal, 0, .62, 0, 8, nightstand);
-
-/* 书桌 */
-const desk = new THREE.Group();
-desk.position.set(-3.35, 0, 1.55);
-desk.rotation.y = Math.PI / 2;
-room.add(desk);
-box(2.2, .1, .95, M.woodLight, 0, .76, 0, desk);
-[[-1, -.36], [1, -.36], [-1, .36], [1, .36]].forEach(([x, z]) => box(.12, .76, .12, M.woodLight, x, .38, z, desk));
-box(.3, .5, .8, M.woodLight, .85, .45, 0, desk);
-/* 地球仪 */
-cyl(.13, .16, .05, M.metal, -.55, .82, 0, 12, desk);
-const globe = new THREE.Mesh(new THREE.SphereGeometry(.22, 18, 14), new THREE.MeshStandardMaterial({ color: 0x2b5f8a, roughness: .45, metalness: .3 }));
-globe.position.set(-.55, 1.05, 0); globe.rotation.z = .3; desk.add(globe);
-/* 桌面台灯 */
-cyl(.03, .03, .42, M.metal, .6, .97, -.2, 8, desk);
-const deskLamp = new THREE.Mesh(new THREE.ConeGeometry(.2, .22, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffa54d, emissiveIntensity: 2, side: THREE.DoubleSide }));
-deskLamp.position.set(.6, 1.2, -.2); desk.add(deskLamp);
-/* 书 */
-box(.34, .07, .26, M.deepRed, -.55, .85, -.5, desk);
-box(.3, .06, .24, M.pine, -.55, .91, -.52, desk);
-
-/* 扶手椅 */
-const chair = new THREE.Group();
-chair.position.set(-1.55, 0, -1.15);
-chair.rotation.y = .7;
-room.add(chair);
-box(.95, .42, .9, M.fabric, 0, .32, 0, chair);
-box(.95, .62, .16, M.fabric, 0, .72, -.38, chair);
-box(.16, .5, .9, M.fabric, -.46, .52, 0, chair);
-box(.16, .5, .9, M.fabric, .46, .52, 0, chair);
-
-/* 小摆件：企鹅 / 雪人 */
-const penguin = new THREE.Group();
-penguin.position.set(-1.55, .05, .75);
-penguin.scale.setScalar(.9);
-room.add(penguin);
-const penguinBody = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .16, 6, 12), new THREE.MeshStandardMaterial({ color: 0x2b3d5c, roughness: .6 }));
-penguinBody.position.y = .21; penguin.add(penguinBody);
-const penguinBelly = new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 10), M.white);
-penguinBelly.position.set(0, .21, .07); penguinBelly.scale.set(1, 1.25, .65); penguin.add(penguinBelly);
-
-const snowman = new THREE.Group();
-snowman.position.set(-1.05, .05, .9);
-room.add(snowman);
-[[.16, .16], [.12, .38], [.085, .56]].forEach(([r, y]) => {
-  const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), M.white);
-  s.position.y = y; s.castShadow = true; snowman.add(s);
-});
-
-/* 吊灯 */
-const pendant = new THREE.Group();
-pendant.position.set(0, 3.95, .2);
-room.add(pendant);
-cyl(.008, .008, 2.5, M.black, 0, 1.25, 0, 6, pendant);
-const shade = new THREE.Mesh(new THREE.ConeGeometry(.34, .3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x2c2530, roughness: .7, side: THREE.DoubleSide }));
-shade.position.y = -.05; pendant.add(shade);
-const bulb = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffc27a, emissiveIntensity: 3 }));
-bulb.position.y = -.18; pendant.add(bulb);
-
-/* 室内墙面装饰：左侧窗 */
-/* ------------------------------ 户外道具 ------------------------------ */
 /* 针叶树 */
-function conifer(x, z, scale, dark) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.scale.setScalar(scale);
-  cyl(.11, .17, 1.1, M.trunk, 0, .55, 0, 8, g);
-  const layers = [
-    { r: 1.5, h: 1.9, y: 1.9 },
-    { r: 1.15, h: 1.7, y: 3.1 },
-    { r: .8, h: 1.4, y: 4.2 },
-    { r: .45, h: 1.0, y: 5.1 }
-  ];
-  layers.forEach(L => {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(L.r, L.h, 12, 1, false), dark ? M.pineDark : M.pine);
-    c.position.y = L.y; c.castShadow = true; c.receiveShadow = true; g.add(c);
-    const s = new THREE.Mesh(new THREE.ConeGeometry(L.r * .88, L.h * .26, 12, 1, true), M.snowCap);
-    s.position.y = L.y + L.h * .34; g.add(s);
-  });
+function conifer(x, z, s = 1, snow = true) {
+  const g = group(x, 0, z);
+  cyl(.13 * s, .19 * s, .9 * s, 7, M.bark, 0, .45 * s, 0, g);
+  const layers = 6;
+  for (let i = 0; i < layers; i++) {
+    const t = i / (layers - 1);
+    const r = (1.22 - t * .93) * s, h = (1.5 - t * .48) * s;
+    const geo = new THREE.ConeGeometry(r, h, 9, 1, false);
+    const pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      pos.setXYZ(v, pos.getX(v) + rnd(-.08, .08) * s, pos.getY(v), pos.getZ(v) + rnd(-.08, .08) * s);
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, i % 2 ? M.needle : M.needle2);
+    m.position.y = (.8 + t * 2.95) * s;
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  }
+  if (snow) {
+    for (let i = 0; i < 5; i++) {
+      const t = i / 5, r = (1.02 - t * .78) * s;
+      const sn = new THREE.Mesh(new THREE.ConeGeometry(r * .95, .17 * s, 9, 1, true), M.snowWhite);
+      sn.position.y = (.9 + t * 2.8) * s;
+      g.add(sn);
+    }
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(.3 * s, .72 * s, 8), M.snowWhite);
+    cap.position.y = 3.95 * s; g.add(cap);
+  }
   scene.add(g);
   return g;
 }
 const treeSpots = [
-  [-9.5, 7.5, 1.05], [-13, 1.5, 1.25], [-8.5, -6, .95], [-15, -12, 1.3],
-  [10.5, 7, 1.1], [9.5, -.5, .9], [12.5, -7, 1.2], [7.2, -12, 1.0],
-  [-19, 9, 1.4], [18, 4, 1.35], [12.5, 14.5, .9], [16, 12, 1.15]
+  [-9.6, 6.4, 1.15], [9.3, 5.3, 1.0], [-11.6, -2.4, 1.3], [10.9, -4.4, 1.25],
+  [-8.7, 12.4, 1.05], [8.5, 11.4, 1.2], [-13.2, 9.4, 1.4], [13.6, 1.4, 1.35],
+  [-12.6, -9.6, 1.2], [12.6, -10.4, 1.15], [-4.6, 16.4, .95], [5.6, 17.4, 1.05],
+  [-16.2, 3.4, 1.5], [16.6, -3.6, 1.4], [-7.6, -13.2, 1.3], [8.6, -14.2, 1.25],
+  [-14.6, -16.2, 1.45], [14.6, 12.4, 1.3], [4.2, 27, 1.1], [-19.2, 12.4, 1.5], [19.4, 14.2, 1.45]
 ];
-const treeBoxes = [];
-treeSpots.forEach(([x, z, s]) => { conifer(x, z, s); treeBoxes.push({ minX: x - .6 * s, maxX: x + .6 * s, minZ: z - .6 * s, maxZ: z + .6 * s }); });
+for (const [x, z, s] of treeSpots) {
+  conifer(x, z, s);
+  if (Math.abs(x) < 12.5 && Math.abs(z) < 14.5) addCol(x, z, 1.5 * s, 1.5 * s);
+}
 
-/* 远景森林 */
-(() => {
-  const n = isMobile ? 60 : 110;
-  for (let i = 0; i < n; i++) {
-    const a = rand() * Math.PI * 2;
-    const d = rr(34, 120);
-    conifer(Math.cos(a) * d, Math.sin(a) * d, rr(.8, 1.8), true);
+/* 雪人 */
+function snowman(x, z, rotY = 0, talk = false) {
+  const g = group(x, 0, z);
+  g.rotation.y = rotY;
+  const white = std({ color: 0xf7fbfe, roughness: .6 });
+  const b1 = new THREE.Mesh(new THREE.SphereGeometry(.62, 24, 18), white); b1.position.y = .46; b1.scale.y = .92;
+  const b2 = new THREE.Mesh(new THREE.SphereGeometry(.45, 22, 16), white); b2.position.y = 1.14;
+  const b3 = new THREE.Mesh(new THREE.SphereGeometry(.32, 20, 14), white); b3.position.y = 1.7;
+  [b1, b2, b3].forEach(m => { m.castShadow = true; m.receiveShadow = true; g.add(m); });
+  const dark = std({ color: 0x151a20, roughness: .35 });
+  for (const sx of [-.11, .11]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.032, 8, 6), dark);
+    e.position.set(sx, 1.76, .27); g.add(e);
   }
-})();
-
-/* 路灯 */
-function lampPost(x, z) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  cyl(.13, .18, .18, M.metal, 0, .09, 0, 12, g);
-  cyl(.07, .09, 3.0, M.metal, 0, 1.55, 0, 12, g);
-  box(.44, .5, .44, new THREE.MeshStandardMaterial({ color: 0xffdca8, emissive: 0xffb15e, emissiveIntensity: 2.2 }), 0, 3.15, 0, g);
-  box(.5, .08, .5, M.metal, 0, 3.45, 0, g);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(.42, .3, 4), M.metal);
-  cap.position.y = 3.62; cap.rotation.y = Math.PI / 4; g.add(cap);
-  const snowCap = new THREE.Mesh(new THREE.ConeGeometry(.44, .18, 4), M.snowCap);
-  snowCap.position.y = 3.78; snowCap.rotation.y = Math.PI / 4; g.add(snowCap);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0xffb86b, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.position.y = 3.15; glow.scale.set(3.4, 3.4, 1); g.add(glow);
-  const light = new THREE.PointLight(0xffb86b, 3.2, 18, 2);
-  light.position.y = 3.15; g.add(light);
-  scene.add(g);
-  treeBoxes.push({ minX: x - .3, maxX: x + .3, minZ: z - .3, maxZ: z + .3 });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.048, .26, 10), std({ color: 0xe08a2c, roughness: .6 }));
+  nose.position.set(0, 1.7, .38); nose.rotation.x = Math.PI / 2; g.add(nose);
+  for (let i = 0; i < 3; i++) {
+    const bt = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), dark);
+    bt.position.set(0, 1.22 - i * .15, .41); g.add(bt);
+  }
+  cyl(.26, .26, .04, 20, dark, 0, 1.95, 0, g);
+  cyl(.19, .2, .3, 20, dark, 0, 2.09, 0, g);
+  cyl(.203, .203, .055, 20, std({ color: 0x8e2f2f, roughness: .9 }), 0, 1.99, 0, g);
+  const sc = new THREE.Mesh(new THREE.TorusGeometry(.29, .07, 8, 20), std({ color: 0xb53a32, roughness: .95 }));
+  sc.position.y = 1.43; sc.rotation.x = Math.PI / 2; g.add(sc);
+  const tail = box(.14, .42, .06, std({ color: 0xb53a32, roughness: .95 }), .18, 1.22, .24, g);
+  tail.rotation.z = -.2;
+  for (const sx of [-1, 1]) {
+    const br = cyl(.018, .034, .75, 5, M.bark, sx * .58, 1.28, 0, g);
+    br.rotation.z = sx * (Math.PI / 2.6); br.rotation.y = sx * .3;
+    const tw = cyl(.012, .02, .3, 4, M.bark, sx * .78, 1.54, .04, g);
+    tw.rotation.z = sx * .7;
+  }
+  const pile = new THREE.Mesh(new THREE.SphereGeometry(.82, 14, 8, 0, 6.3, 0, 1.2), M.snowWhite);
+  pile.position.y = .05; pile.scale.y = .3; pile.receiveShadow = true; g.add(pile);
+  shadowAll(g);
+  addCol(x, z, 1.2, 1.2);
+  if (talk) hot(g, '雪人 · 打个招呼', 'snowman');
   return g;
 }
-lampPost(5.6, 4.6);
-lampPost(8.0, -4.2);
+snowman(-2.4, D / 2 + 3.3, .5, true);
+snowman(6.3, D / 2 + 2.5, -.7);
 
-/* 木指路牌 */
-(() => {
-  const g = new THREE.Group();
-  g.position.set(-7.6, 0, 9.2);
-  g.rotation.y = .8;
-  cyl(.1, .13, 2.9, M.woodLight, 0, 1.45, 0, 10, g);
-  const labels = [
-    { t: '北极 · NORTH POLE', y: 2.55, a: .35, w: 2.3 },
-    { t: '圣诞集市 · MARKET', y: 2.16, a: -.55, w: 2.2 },
-    { t: '小木屋 · CABIN', y: 1.77, a: .95, w: 1.9 },
-    { t: '驯鹿牧场 · REINDEER', y: 1.38, a: -.9, w: 2.4 }
+/* 路灯 */
+function lamp(x, z) {
+  const g = group(x, 0, z);
+  cyl(.14, .2, .22, 12, M.iron, 0, .11, 0, g);
+  cyl(.058, .072, 3.2, 10, M.iron, 0, 1.7, 0, g);
+  cyl(.16, .1, .16, 10, M.iron, 0, 3.32, 0, g);
+  const gm = new THREE.MeshStandardMaterial({
+    color: 0xfff2d4, emissive: 0xffbe66, emissiveIntensity: 2.4, roughness: .3, transparent: true, opacity: .93
+  });
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.19, .24, .44, 6), gm);
+  sh.position.y = 3.62; g.add(sh);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(.28, .22, 6), M.iron);
+  top.position.y = 3.94; g.add(top);
+  const lt = new THREE.PointLight(0xffb765, 16, 15, 2);
+  lt.position.y = 3.6; g.add(lt);
+  shadowAll(g);
+  addCol(x, z, .6, .6);
+  return g;
+}
+lamp(-4.1, D / 2 + 5.3);
+lamp(4.4, D / 2 + 5.7);
+
+/* 指路牌 */
+{
+  const g = group(-7.3, 0, D / 2 + 6.6);
+  g.rotation.y = .5;
+  cyl(.085, .12, 3.0, 8, M.woodDark, 0, 1.5, 0, g);
+  const boards = [
+    ['往北 · 北极村  N', 2.5],
+    ['往东 · 驯鹿营地  E', 2.07],
+    ['此处 · 圣诞木屋  ★', 1.64],
+    ['往南 · 雪松林  S', 1.21],
   ];
-  labels.forEach(l => {
-    const tex = canvasTex(512, 96, (gg, w, h) => {
-      gg.fillStyle = '#a4714a'; gg.fillRect(0, 0, w, h);
-      gg.strokeStyle = 'rgba(70,40,22,.45)'; gg.lineWidth = 3;
-      for (let i = 0; i < 22; i++) { gg.beginPath(); gg.moveTo(0, rr(0, h)); gg.lineTo(w, rr(0, h)); gg.stroke(); }
-      gg.fillStyle = '#2a1708'; gg.font = '700 46px Georgia, serif'; gg.textAlign = 'center'; gg.textBaseline = 'middle';
-      gg.fillText(l.t, w / 2, h / 2 + 2);
-      gg.strokeStyle = 'rgba(42,23,8,.75)'; gg.lineWidth = 6; gg.strokeRect(3, 3, w - 6, h - 6);
-    });
-    const pivot = new THREE.Group();
-    pivot.position.set(0, l.y, 0);
-    pivot.rotation.y = l.a;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(l.w, .42, .07),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: .8, emissive: 0x2a1a0c, emissiveIntensity: .55 }));
-    board.position.set(l.w / 2, 0, 0);
-    board.castShadow = true;
-    pivot.add(board);
-    g.add(pivot);
+  boards.forEach(([txt, y], i) => {
+    const [c, x] = cv(512, 96);
+    x.fillStyle = '#3b2617'; x.fillRect(0, 0, 512, 96);
+    x.strokeStyle = 'rgba(226,196,146,.35)'; x.lineWidth = 3; x.strokeRect(3, 3, 506, 90);
+    x.fillStyle = '#f8e9cd';
+    x.font = 'bold 38px "PingFang SC","Microsoft YaHei",sans-serif';
+    x.textBaseline = 'middle';
+    x.fillText(txt, 26, 52);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXA;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.8, .42, .07),
+      [M.woodDark, M.woodDark, M.woodDark, M.woodDark,
+        new THREE.MeshStandardMaterial({ map: t, roughness: .78, emissive: 0x1a1208, emissiveIntensity: .5 }),
+        M.woodDark]);
+    b.position.set(.78, y, 0);
+    b.rotation.y = (i % 2 ? 1 : -1) * .1;
+    b.castShadow = true;
+    g.add(b);
   });
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 10), M.snowCap);
-  cap.position.y = 2.95; g.add(cap);
-  scene.add(g);
-  treeBoxes.push({ minX: -8.1, maxX: -7.1, minZ: 8.7, maxZ: 9.7 });
-})();
-
-/* 雪地里的红礼盒 */
-(() => {
-  const g = new THREE.Group();
-  g.position.set(4.6, 0, 3.4);
-  g.rotation.y = -.4;
-  box(.72, .62, .72, M.red, 0, .31, 0, g);
-  box(.1, .64, .76, M.gold, 0, .31, 0, g);
-  box(.76, .64, .1, M.gold, 0, .31, 0, g);
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(.11, .035, 8, 16), M.gold);
-  bow.position.y = .66; bow.rotation.x = Math.PI / 2; g.add(bow);
-  scene.add(g);
-  box(.2, .1, .2, M.snowCap, 0, .68, 0, g);
-})();
-
-/* 门口的雪人 */
-(() => {
-  const g = new THREE.Group();
-  g.position.set(3.1, 0, 9.4);
-  g.rotation.y = -.35;
-  const sMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 });
-  [[.55, .46], [.4, 1.02], [.28, 1.42]].forEach(([r, y]) => {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), sMat);
-    s.position.y = y; s.castShadow = true; s.receiveShadow = true; g.add(s);
-  });
-  [[-.1, 1.5], [.1, 1.5]].forEach(([x, y]) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 8), M.black);
-    e.position.set(x, y, .245); g.add(e);
-  });
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.045, .22, 8), new THREE.MeshStandardMaterial({ color: 0xe2661f, roughness: .7 }));
-  nose.position.set(0, 1.43, .32); nose.rotation.x = Math.PI / 2; g.add(nose);
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(.26, .07, 8, 18), M.red);
-  scarf.position.y = 1.22; scarf.rotation.x = Math.PI / 2; g.add(scarf);
-  [-1, 1].forEach(s => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.025, .02, .85, 6), M.trunk);
-    arm.position.set(s * .5, 1.15, 0); arm.rotation.z = s * 1.05; arm.castShadow = true; g.add(arm);
-  });
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(.2, .24, .3, 14), M.black);
-  hat.position.y = 1.66; g.add(hat);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .04, 16), M.black);
-  brim.position.y = 1.54; g.add(brim);
-  scene.add(g);
-  treeBoxes.push({ minX: 2.4, maxX: 3.8, minZ: 8.7, maxZ: 10.1 });
-})();
-
-/* 台阶支柱 */
-box(.2, .6, .2, M.woodLight, -1.7, .0, D / 2 + 2.4, cabin);
-box(.2, .6, .2, M.woodLight, 1.7, .0, D / 2 + 2.4, cabin);
-
-/* 秋千/雪橇？留白即可 */
-
-/* --------------------------- 灯串（发光点） --------------------------- */
-const lightPoints = [];
-function addStringLights(pts, colorSet) {
-  pts.forEach(p => lightPoints.push({ p, c: colorSet }));
-}
-const bulbColors = [0xffd08a, 0xff8a5a, 0x8cf0c0, 0x9ec8ff, 0xffe9b0];
-
-/* 屋檐两条 */
-(function () {
-  const eave = [];
-  for (let i = 0; i <= 22; i++) {
-    const z = -D / 2 - .5 + (D + 1.4) * (i / 22);
-    eave.push(new THREE.Vector3(-W / 2 - .35, H - .05 + Math.sin(i) * .03, z));
-    eave.push(new THREE.Vector3(W / 2 + .35, H - .05 + Math.sin(i) * .03, z));
-  }
-  addStringLights(eave, bulbColors);
-})();
-
-/* 山墙斜边（前） */
-for (let s = -1; s <= 1; s += 2) {
-  const pts = [];
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12;
-    pts.push(new THREE.Vector3(s * (W / 2) * (1 - t), H + (PEAK - H) * t + .1, D / 2 + .55));
-  }
-  addStringLights(pts, bulbColors);
+  shadowAll(g);
+  addCol(-7.3, D / 2 + 6.6, .8, .8);
 }
 
-/* 门框 */
-(() => {
-  const pts = [];
-  for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(-DOOR_W / 2 - .2, DOOR_H * (i / 8), D / 2 + .22));
-  for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(-DOOR_W / 2 - .2 + (DOOR_W + .4) * (i / 8), DOOR_H + .15, D / 2 + .22));
-  for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(DOOR_W / 2 + .2, DOOR_H * (1 - i / 8), D / 2 + .22));
-  addStringLights(pts, bulbColors);
-})();
-
-/* 生成点云灯泡 */
-const bulbCount = lightPoints.length;
-const bulbGeo = new THREE.BufferGeometry();
-const bulbPos = new Float32Array(bulbCount * 3);
-const bulbCol = new Float32Array(bulbCount * 3);
-lightPoints.forEach((o, i) => {
-  bulbPos[i * 3] = o.p.x; bulbPos[i * 3 + 1] = o.p.y; bulbPos[i * 3 + 2] = o.p.z;
-  const c = new THREE.Color(o.c[Math.floor(rand() * o.c.length)]);
-  bulbCol[i * 3] = c.r; bulbCol[i * 3 + 1] = c.g; bulbCol[i * 3 + 2] = c.b;
-});
-bulbGeo.setAttribute('position', new THREE.BufferAttribute(bulbPos, 3));
-bulbGeo.setAttribute('aColor', new THREE.BufferAttribute(bulbCol, 3));
-const bulbMat = new THREE.ShaderMaterial({
-  uniforms: { uTex: { value: glowTex }, uDpr: { value: renderer.getPixelRatio() }, uTime: { value: 0 }, uTwinkle: { value: 1 } },
-  vertexShader: `
-    attribute vec3 aColor; uniform float uDpr; uniform float uTime; varying vec3 vColor; varying float vFlick;
-    void main(){
-      vColor = aColor;
-      vFlick = 0.72 + 0.28 * sin(uTime * 2.2 + position.x * 1.7 + position.z * 2.3);
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      float sz = 85.0 * uDpr / max(0.4, -mv.z);
-      gl_PointSize = clamp(sz, 2.0 * uDpr, 95.0 * uDpr);
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader: `
-    uniform sampler2D uTex; varying vec3 vColor; varying float vFlick;
-    void main(){
-      vec4 t = texture2D(uTex, gl_PointCoord);
-      gl_FragColor = vec4(vColor * (0.8 + vFlick * 0.7), t.a) * t;
-    }`,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
-});
-const bulbs = new THREE.Points(bulbGeo, bulbMat);
-scene.add(bulbs);
-
-/* 树上的灯（螺旋） */
-(() => {
-  const n = 64, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const t = i / n;
-    const y = .8 + t * 2.55;
-    const r = 1.42 * Math.max(0, 1 - (y - .45) / 3.15) * .96 + .04;
-    const a = t * Math.PI * 9;
-    pos[i * 3] = 2.55 + Math.cos(a) * r;
-    pos[i * 3 + 1] = y;
-    pos[i * 3 + 2] = -1.35 + Math.sin(a) * r;
-    const c = new THREE.Color(bulbColors[i % bulbColors.length]);
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+/* 木栅栏 */
+{
+  const postM = std({ color: 0x5b4129, roughness: .92 });
+  for (let i = 0; i < 16; i++) {
+    const x = -14 + i * 1.9;
+    if (Math.abs(x) < 3.2) continue;
+    const h = 1.0 + (i % 3) * .08;
+    box(.1, h, .1, postM, x, h / 2, D / 2 + 9.6);
+    box(.16, .07, .16, M.snowWhite, x, h + .02, D / 2 + 9.6);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
-  scene.add(new THREE.Points(g, bulbMat.clone()));
-})();
+  for (let i = 0; i < 15; i++) {
+    const x = -14 + i * 1.9 + .95;
+    if (Math.abs(x) < 3.4) continue;
+    box(1.9, .08, .06, postM, x, .74, D / 2 + 9.6);
+    box(1.9, .08, .06, postM, x, .4, D / 2 + 9.6);
+  }
+}
 
-/* ------------------------------ 落雪 ------------------------------ */
-const SNOW_N = isMobile ? 1200 : 2600;
+/* 屋檐灯串（户外） */
+{
+  const pts = [];
+  for (let i = 0; i <= 92; i++) {
+    const t = i / 92;
+    pts.push(new THREE.Vector3(-6.3 + t * 12.6, H + .02 - Math.abs(Math.sin(t * Math.PI * 5)) * .18, D / 2 + .55));
+  }
+  const [c, x] = cv(64, 64);
+  const g2 = x.createRadialGradient(32, 32, 1, 32, 32, 30);
+  g2.addColorStop(0, 'rgba(255,250,232,1)'); g2.addColorStop(.32, 'rgba(255,206,130,.9)'); g2.addColorStop(1, 'rgba(255,180,90,0)');
+  x.fillStyle = g2; x.fillRect(0, 0, 64, 64);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  scene.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.PointsMaterial({
+      color: 0xffd9a0, size: .17, map: tx, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    })));
+}
+
+/* 落雪 */
+const SNOW_N = 3200;
 const snowGeo = new THREE.BufferGeometry();
-const snowPos = new Float32Array(SNOW_N * 3);
-const snowVel = new Float32Array(SNOW_N);
-const snowPhase = new Float32Array(SNOW_N);
-for (let i = 0; i < SNOW_N; i++) {
-  snowPos[i * 3] = rr(-55, 55);
-  snowPos[i * 3 + 1] = rr(0, 46);
-  snowPos[i * 3 + 2] = rr(-55, 55);
-  snowVel[i] = rr(.7, 2.1);
-  snowPhase[i] = rand() * 6.28;
-}
-snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-const snowMat = new THREE.PointsMaterial({
-  size: .22, map: flakeTex, transparent: true, opacity: .95, depthWrite: false,
-  blending: THREE.NormalBlending, sizeAttenuation: true, color: 0xffffff
-});
-const snowPoints = new THREE.Points(snowGeo, snowMat);
-scene.add(snowPoints);
-
-/* ------------------------------ 碰撞 ------------------------------ */
-const colliders = [
-  // 前后墙 / 侧墙（门洞留空）
-  { minX: -W / 2, maxX: -DOOR_W / 2, minZ: D / 2 - .3, maxZ: D / 2 + .1 },
-  { minX: DOOR_W / 2, maxX: W / 2, minZ: D / 2 - .3, maxZ: D / 2 + .1 },
-  { minX: -W / 2, maxX: W / 2, minZ: -D / 2, maxZ: -D / 2 + .3 },
-  { minX: -W / 2, maxX: -W / 2 + .3, minZ: -D / 2, maxZ: D / 2 },
-  { minX: W / 2 - .3, maxX: W / 2, minZ: -D / 2, maxZ: D / 2 },
-  // 壁炉
-  { minX: -1.3, maxX: 1.3, minZ: -D / 2 + .1, maxZ: -D / 2 + .95 },
-  // 圣诞树
-  { minX: 1.2, maxX: 3.9, minZ: -2.7, maxZ: 0 },
-  // 床
-  { minX: -4.2, maxX: -1.8, minZ: -2.8, maxZ: -1.0 },
-  // 书桌
-  { minX: -4.3, maxX: -2.45, minZ: .55, maxZ: 2.55 },
-  // 扶手椅
-  { minX: -2.1, maxX: -1.0, minZ: -1.7, maxZ: -.6 }
-].concat(treeBoxes);
-
-/* ------------------------------ 控制 ------------------------------ */
-const state = {
-  mode: 'tour',            // tour | free | fly
-  yaw: Math.PI, pitch: -.05,
-  pos: new THREE.Vector3(11.5, 6.8, 18),
-  keys: new Set(),
-  joy: { x: 0, y: 0 },
-  dragging: false,
-  tourT: 0,
-  fly: null,
-  doorOpen: 0
-};
-const EYE = 1.62;
-
-const tourPts = [
-  new THREE.Vector3(11.5, 6.8, 18),
-  new THREE.Vector3(7.6, 4.2, 13),
-  new THREE.Vector3(3.2, 2.4, 9),
-  new THREE.Vector3(0, 1.75, 5.4),
-  new THREE.Vector3(0, 1.66, 1.9),
-  new THREE.Vector3(.9, 1.62, .3),
-  new THREE.Vector3(2.4, 1.55, .1),
-  new THREE.Vector3(-.4, 1.6, -.1),
-  new THREE.Vector3(0, 1.7, 3.4),
-  new THREE.Vector3(5.5, 3.8, 11.5),
-  new THREE.Vector3(10.5, 6.2, 17)
-].map(p => p.clone());
-const tourLook = [
-  new THREE.Vector3(0, 3.2, 0),
-  new THREE.Vector3(0, 2.8, 0),
-  new THREE.Vector3(0, 2.4, 2.5),
-  new THREE.Vector3(0, 1.9, 3.4),
-  new THREE.Vector3(.4, 1.7, -1.6),
-  new THREE.Vector3(-.2, 1.5, -3.4),
-  new THREE.Vector3(2.6, 2.1, -1.4),
-  new THREE.Vector3(-2.8, 1.3, -2.2),
-  new THREE.Vector3(0, 3.0, 0),
-  new THREE.Vector3(0, 3.2, 0),
-  new THREE.Vector3(0, 3.2, 0)
-].map(p => p.clone());
-
-const camCurve = new THREE.CatmullRomCurve3(tourPts, false, 'catmullrom', .35);
-const lookCurve = new THREE.CatmullRomCurve3(tourLook, false, 'catmullrom', .35);
-
-camera.position.copy(state.pos);
-camera.lookAt(0, 3.2, 0);
-
-/* 初始朝向 */
-(() => {
-  const dir = new THREE.Vector3().subVectors(new THREE.Vector3(0, 2.4, 0), camera.position).normalize();
-  state.yaw = Math.atan2(-dir.x, -dir.z);
-  state.pitch = Math.asin(clamp(dir.y, -1, 1));
-})();
-
-function applyLook() {
-  camera.rotation.order = 'YXZ';
-  camera.rotation.y = state.yaw;
-  camera.rotation.x = state.pitch;
-  camera.rotation.z = 0;
-}
-
-function stopTour() {
-  if (state.mode === 'tour') {
-    state.mode = 'free';
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    state.yaw = Math.atan2(-dir.x, -dir.z);
-    state.pitch = Math.asin(clamp(dir.y, -1, 1));
-    btnTour.classList.remove('on');
-    btnTour.textContent = '自动漫游';
+{
+  const pos = new Float32Array(SNOW_N * 3), vel = new Float32Array(SNOW_N * 2);
+  for (let i = 0; i < SNOW_N; i++) {
+    pos[i * 3] = rnd(-40, 40);
+    pos[i * 3 + 1] = rnd(0, 32);
+    pos[i * 3 + 2] = rnd(-40, 40);
+    vel[i * 2] = rnd(.5, 1.6);
+    vel[i * 2 + 1] = rnd(0, 6.283);
   }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  snowGeo.userData.vel = vel;
+  const [c, x] = cv(64, 64);
+  const g2 = x.createRadialGradient(32, 32, 1, 32, 32, 31);
+  g2.addColorStop(0, 'rgba(255,255,255,1)'); g2.addColorStop(.5, 'rgba(240,248,255,.55)'); g2.addColorStop(1, 'rgba(230,240,255,0)');
+  x.fillStyle = g2; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const p = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    color: 0xffffff, size: .13, map: t, transparent: true, opacity: .9,
+    depthWrite: false, sizeAttenuation: true
+  }));
+  p.frustumCulled = false;
+  scene.add(p);
+}
+
+/* =====================================================================
+   交互 / 控制
+   ===================================================================== */
+const isTouch = matchMedia('(hover:none)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+const player = { x: 0, z: 20, yaw: 0, pitch: -0.02, vx: 0, vz: 0 };
+const EYE = 1.68;
+const state = { tour: true, t: 0, music: false, ready: false };
+camera.rotation.order = 'YXZ';
+
+/* 碰撞 */
+const RAD = 0.34;
+function blocked(x, z) {
+  for (const c of colliders) {
+    if (x > c.x0 - RAD && x < c.x1 + RAD && z > c.z0 - RAD && z < c.z1 + RAD) return c;
+  }
+  return null;
+}
+function move(dx, dz) {
+  let nx = player.x + dx, nz = player.z + dz;
+  const c = blocked(nx, nz);
+  if (!c) { player.x = nx; player.z = nz; return; }
+  // 分轴滑动
+  if (!blocked(nx, player.z)) player.x = nx;
+  else if (!blocked(player.x, nz)) player.z = nz;
 }
 
 /* 键盘 */
+const keys = Object.create(null);
 addEventListener('keydown', e => {
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
-    state.keys.add(e.code);
-    if (state.mode === 'tour') stopTour();
+  keys[e.key.toLowerCase()] = true;
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) {
+    stopTour();
     e.preventDefault();
   }
 });
-addEventListener('keyup', e => state.keys.delete(e.code));
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-/* 视角拖动 */
-const cvs = renderer.domElement;
-let lastX = 0, lastY = 0;
-cvs.addEventListener('pointerdown', e => {
-  if (e.button !== 0 && e.pointerType === 'mouse') return;
-  state.dragging = true; lastX = e.clientX; lastY = e.clientY;
-  cvs.setPointerCapture(e.pointerId);
-  if (state.mode === 'tour') stopTour();
-  if (state.mode === 'fly') state.mode = 'free';
+/* 鼠标拖拽 */
+let dragging = false, lastX = 0, lastY = 0, moved = 0;
+canvas.addEventListener('pointerdown', e => {
+  dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+  canvas.classList.add('grabbing');
+  if (e.pointerType === 'touch') return;
+  canvas.setPointerCapture(e.pointerId);
 });
-cvs.addEventListener('pointermove', e => {
-  if (!state.dragging) return;
+canvas.addEventListener('pointermove', e => {
+  const mx = (e.clientX / innerWidth) * 2 - 1;
+  const my = -(e.clientY / innerHeight) * 2 + 1;
+  pointer.x = mx; pointer.y = my;
+  pointerScreen.x = e.clientX; pointerScreen.y = e.clientY;
+  if (!dragging) return;
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
-  state.yaw -= dx * .0028;
-  state.pitch = clamp(state.pitch - dy * .0024, -1.15, 1.15);
+  moved += Math.abs(dx) + Math.abs(dy);
+  if (!state.tour) {
+    player.yaw -= dx * 0.0035;
+    player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch - dy * 0.003));
+  }
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
-  cvs.addEventListener(ev, () => { state.dragging = false; }));
+addEventListener('pointerup', e => {
+  canvas.classList.remove('grabbing');
+  if (dragging && moved < 8) tryPick();
+  dragging = false;
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 /* 摇杆 */
-const stick = document.getElementById('stick');
-const knob = stick.querySelector('i');
-let stickId = null;
-function stickMove(e) {
-  const r = stick.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
-  const d = Math.hypot(dx, dy);
-  if (d > 1) { dx /= d; dy /= d; }
-  state.joy.x = dx; state.joy.y = dy;
-  knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
-  if (state.mode === 'tour') stopTour();
+const joy = document.getElementById('joy'), joyKnob = joy.querySelector('i');
+let joyVec = { x: 0, y: 0 }, joyId = null;
+if (isTouch) {
+  joy.addEventListener('pointerdown', e => {
+    joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e);
+  });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  const end = e => { if (e.pointerId === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; joyKnob.style.transform = ''; } };
+  joy.addEventListener('pointerup', end);
+  joy.addEventListener('pointercancel', end);
 }
-stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(e.pointerId); stickMove(e); });
-stick.addEventListener('pointermove', e => { if (stickId === e.pointerId) stickMove(e); });
-['pointerup', 'pointercancel'].forEach(ev => stick.addEventListener(ev, e => {
-  if (stickId === e.pointerId) { stickId = null; state.joy.x = 0; state.joy.y = 0; knob.style.transform = 'translate(0,0)'; }
-}));
+function joyMove(e) {
+  const r = joy.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const m = Math.hypot(dx, dy), max = r.width / 2 - 12;
+  if (m > max) { dx = dx / m * max; dy = dy / m * max; }
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  joyVec = { x: dx / max, y: dy / max };
+}
 
-/* 碰撞检测 */
-function blocked(x, z) {
-  const r = .34;
-  for (const c of colliders) {
-    if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r) return true;
+/* 射线拾取 */
+const ray = new THREE.Raycaster();
+const pointer = new THREE.Vector2(0.2, 0.1);
+const pointerScreen = { x: 0, y: 0 };
+const tip = document.getElementById('tip');
+let hovered = null, hoverT = 0;
+
+function hotOf(obj) {
+  let o = obj;
+  while (o) { if (o.userData && o.userData.hot) return o; o = o.parent; }
+  return null;
+}
+function pickTarget() {
+  ray.setFromCamera(pointer, camera);
+  const hits = ray.intersectObjects(IHOT, true);
+  for (const h of hits) {
+    const g = hotOf(h.object);
+    if (g) return { group: g, dist: h.distance };
   }
-  return false;
+  return null;
 }
-
-/* 飞行 */
-function flyTo(pos, look, dur = 2.4) {
-  const fromPos = camera.position.clone();
-  const fromLook = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(fromPos);
-  state.mode = 'fly';
-  state.fly = { t: 0, dur, fromPos, toPos: pos.clone(), fromLook, toLook: look.clone() };
-  btnTour.classList.remove('on');
-  btnTour.textContent = '自动漫游';
+function tryPick() {
+  const p = pickTarget();
+  if (!p) return;
+  if (p.dist > 4.2) { bubble('再走近一点，才看得清。'); return; }
+  doAction(p.group.userData.hot.act, p.group);
 }
-
-/* ------------------------------ UI ------------------------------ */
-const btnTour = document.getElementById('btnTour');
-const btnEnter = document.getElementById('btnEnter');
-const btnMusic = document.getElementById('btnMusic');
-const btnFull = document.getElementById('btnFull');
-const who = document.getElementById('who');
-
-btnTour.addEventListener('click', () => {
-  if (state.mode === 'tour') {
-    stopTour();
-  } else {
-    state.mode = 'tour';
-    state.tourT = 0;
-    btnTour.classList.add('on');
-    btnTour.textContent = '停止漫游';
+function doAction(act, obj) {
+  switch (act) {
+    case 'letter': openLetter(); break;
+    case 'gift':
+      bubble(pick(['轻轻摇一摇 —— 里面有沙沙的响声。', '盒子写着：给还没睡的人。', '丝带打得很认真，一定是藏了很久。', '拆开吧，反正是给你的。']));
+      wobble(obj);
+      break;
+    case 'tree': {
+      const on = !state.treeOn;
+      state.treeOn = on;
+      const lm = treeG.userData.lmat;
+      lm.opacity = on ? .95 : .22;
+      lm.color.set(on ? 0xffdca8 : 0x886644);
+      treeG.userData.star.material.emissiveIntensity = on ? 1.8 : .25;
+      treeG.userData.starLight.intensity = on ? 6 : 0;
+      bubble(on ? '彩灯亮了 —— 整棵树都在发暖。' : '灯灭了，只剩窗外的雪光。');
+      chime(on);
+      break;
+    }
+    case 'fire':
+      fireBoost = 1.9;
+      bubble('添了一根柴，火苗"噼啪"响了一声。');
+      break;
+    case 'sofa':
+      bubble(pick(['陷进去的一瞬间，一天的疲惫都松了。', '从这儿看壁炉，刚刚好。', '坐一会儿吧，没人催你。']));
+      break;
+    case 'snowman':
+      bubble(pick(['雪人说：外面零下八度，屋里二十六度。', '雪人的胡萝卜鼻子动了一下。', '它戴的帽子，是去年那顶。']));
+      break;
+    case 'lamp': {
+      const l = deskG.userData.lamp;
+      const on = l.userData.light.intensity < 0.5;
+      l.userData.light.intensity = on ? 9 : 0;
+      l.userData.shade.material.emissiveIntensity = on ? .55 : .05;
+      bubble(on ? '台灯亮了，纸上的字一下子清楚起来。' : '灯灭了，房间暗了一角。');
+      break;
+    }
   }
+}
+function wobble(obj) {
+  obj.userData.wob = 1;
+}
+
+/* 气泡 */
+const bubbleEl = document.getElementById('bubble');
+let bubbleTimer = 0;
+function bubble(text, dur = 4200) {
+  bubbleEl.textContent = text;
+  bubbleEl.classList.add('on');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => bubbleEl.classList.remove('on'), dur);
+}
+
+/* 信件 */
+const letterEl = document.getElementById('letter');
+const lname = document.getElementById('lname');
+const lbody = document.getElementById('lbody');
+const whoInput = document.getElementById('who');
+const NAME_KEY = 'xmas-who-v18';
+if (localStorage.getItem(NAME_KEY)) whoInput.value = localStorage.getItem(NAME_KEY);
+whoInput.addEventListener('input', () => {
+  localStorage.setItem(NAME_KEY, whoInput.value || '亲爱的你');
+  lname.textContent = whoInput.value || '亲爱的你';
 });
-
-function isIndoor() {
-  return Math.abs(camera.position.x) < W / 2 - .4 && Math.abs(camera.position.z) < D / 2 - .4;
+const LETTER = [
+  '你推门进来的时候，雪正下得安静。',
+  '这间屋子很小，可我把它收拾了很久：炉膛里的柴是新劈的，树上的灯一盏一盏试过，桌角那杯热可可还冒着气。我想，你大概会喜欢靠窗的那个位置 —— 雪落在玻璃上，屋里的火在玻璃里。',
+  '这一年你去了很多地方，飞过很多个时区，把货柜、图纸和合同一件件谈成，也把很多个夜晚留在了机场。你很少说累。可我知道，累的时候人是会变安静的。',
+  '所以今晚什么都别想。把外套挂在门后，坐过来，让火烤一烤手。树下的礼物不用急着拆，它们跑不掉；要紧的是此刻 —— 屋里有光，锅里有热的，门外有雪，而你在。',
+  '愿你的船都能靠岸，愿你的路都不太长。愿明年这个时候，你还能找到一扇愿意为你留灯的门。',
+  '圣诞快乐。'
+];
+function renderLetter() {
+  const n = whoInput.value.trim() || '亲爱的你';
+  lname.textContent = n;
+  lbody.innerHTML = LETTER.map((p, i) =>
+    `<p class="${i === 0 ? 'ni' : ''}">${i === 0 ? n + '：<br>' + p : p}</p>`
+  ).join('');
 }
-btnEnter.addEventListener('click', () => {
-  if (isIndoor()) {
-    flyTo(new THREE.Vector3(7.8, 3.8, 14.5), new THREE.Vector3(0, 3.3, 0), 2.6);
-  } else {
-    flyTo(new THREE.Vector3(0, EYE, 2.7), new THREE.Vector3(1.2, 1.55, -1.8), 2.8);
-  }
-});
+renderLetter();
+function openLetter() {
+  renderLetter();
+  letterEl.classList.add('on');
+  letterEl.setAttribute('aria-hidden', 'false');
+  state.tour = false;
+  chime(true);
+}
+function closeLetter() {
+  letterEl.classList.remove('on');
+  letterEl.setAttribute('aria-hidden', 'true');
+}
+document.getElementById('lcls').addEventListener('click', closeLetter);
+letterEl.addEventListener('click', e => { if (e.target === letterEl) closeLetter(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeLetter(); });
+document.getElementById('bletter').addEventListener('click', openLetter);
 
-btnFull.addEventListener('click', () => {
+/* 音乐（WebAudio 简易八音盒） */
+let actx = null, musicTimer = null, musicGain = null;
+function initAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = actx.createGain();
+  musicGain.gain.value = 0.0;
+  musicGain.connect(actx.destination);
+}
+function note(freq, t, dur = 0.55, vol = 0.16) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g); g.connect(musicGain);
+  o.start(t); o.stop(t + dur + 0.05);
+  // 泛音
+  const o2 = actx.createOscillator(), g2 = actx.createGain();
+  o2.type = 'sine'; o2.frequency.value = freq * 2;
+  g2.gain.setValueAtTime(0, t);
+  g2.gain.linearRampToValueAtTime(vol * 0.25, t + 0.03);
+  g2.gain.exponentialRampToValueAtTime(0.0005, t + dur * 0.7);
+  o2.connect(g2); g2.connect(musicGain);
+  o2.start(t); o2.stop(t + dur + 0.05);
+}
+function jingleBells(t0) {
+  const N = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A4: 440, B4: 493.88, C4: 261.63, G4: 392 };
+  const mel = [
+    ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2],
+    ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', .5], ['E5', 4],
+    ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', .5], ['F5', 1], ['E5', 1], ['E5', 1], ['E5', .5], ['E5', .5],
+    ['E5', 1], ['D5', 1], ['D5', 1], ['E5', 1], ['D5', 2], ['G5', 2]
+  ];
+  let t = t0;
+  const beat = 0.26;
+  for (const [n, d] of mel) { note(N[n], t, d * beat * 1.5, 0.1); t += d * beat; }
+  return t;
+}
+function startMusic() {
+  initAudio();
+  if (actx.state === 'suspended') actx.resume();
+  musicGain.gain.cancelScheduledValues(actx.currentTime);
+  musicGain.gain.setTargetAtTime(0.5, actx.currentTime, 0.8);
+  const loop = () => {
+    const t0 = actx.currentTime + 0.1;
+    const end = jingleBells(t0);
+    musicTimer = setTimeout(loop, (end - actx.currentTime) * 1000 - 200);
+  };
+  if (!musicTimer) loop();
+}
+function stopMusic() {
+  if (!actx) return;
+  musicGain.gain.setTargetAtTime(0.0, actx.currentTime, 0.25);
+  clearTimeout(musicTimer); musicTimer = null;
+}
+function chime(hi) {
+  if (!actx) return;
+  const t = actx.currentTime;
+  const f = hi ? [1046.5, 1568] : [523.25, 783.99];
+  note(f[0], t, .5, .07); note(f[1], t + .07, .6, .05);
+}
+
+/* 顶部按钮 */
+const btour = document.getElementById('btour');
+const benter = document.getElementById('benter');
+const bmusic = document.getElementById('bmusic');
+const bfull = document.getElementById('bfull');
+
+function stopTour() {
+  if (!state.tour) return;
+  state.tour = false;
+  btour.classList.remove('on');
+  btour.textContent = '自动漫游';
+  // 从当前机位接管
+  player.x = camera.position.x; player.z = camera.position.z;
+  const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  player.yaw = e.y;
+  player.pitch = Math.max(-.6, Math.min(.6, e.x));
+}
+btour.addEventListener('click', () => {
+  if (state.tour) { stopTour(); return; }
+  state.tour = true; state.t = 0;
+  btour.classList.add('on'); btour.textContent = '停止漫游';
+});
+benter.addEventListener('click', () => {
+  stopTour();
+  player.x = 0.6; player.z = 3.6; player.yaw = 0.28; player.pitch = -0.04;
+  if (!state.treeOn) doAction('tree', treeG);
+});
+bmusic.addEventListener('click', () => {
+  state.music = !state.music;
+  bmusic.classList.toggle('on', state.music);
+  if (state.music) startMusic(); else stopMusic();
+});
+bfull.addEventListener('click', () => {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
   else document.exitFullscreen?.();
 });
 
-/* 名字编辑 */
-const saved = localStorage.getItem('xmas-who');
-if (saved) who.textContent = saved;
-who.addEventListener('click', () => {
-  const v = prompt('写下要祝福的人的名字：', who.textContent);
-  if (v && v.trim()) { who.textContent = v.trim().slice(0, 14); localStorage.setItem('xmas-who', who.textContent); }
-});
+/* 漫游曲线 */
+const tourPts = [
+  [0, 6.4, 30], [1.4, 4.6, 21.5], [2.4, 3.1, 14.5], [0.9, 2.2, 9.4],
+  [0, 1.72, 6.4], [0, 1.7, 4.0], [0.6, 1.7, 1.4], [1.35, 1.7, -1.0],
+  [0.9, 1.7, -3.3], [-0.7, 1.68, -3.1], [-1.0, 1.66, -1.2], [-0.2, 1.7, 1.6],
+  [0, 1.72, 4.4], [0, 2.0, 7.4], [0.6, 3.0, 12], [-4.4, 4.6, 18], [-7.4, 5.4, 24]
+];
+const tourCurve = new THREE.CatmullRomCurve3(
+  tourPts.map(p => new THREE.Vector3(p[0], p[1], p[2])), false, 'catmullrom', 0.4
+);
+const tourLen = tourCurve.getLength();
+const TOUR_SEC = Math.max(52, tourLen / 2.6);
+const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3();
 
-/* 音乐盒（Jingle Bells，WebAudio 合成） */
-let audio = null, musicOn = false, musicTimer = null;
-function noteFreq(n) { return 440 * Math.pow(2, (n - 69) / 12); }
-function playMusic() {
-  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-  if (audio.state === 'suspended') audio.resume();
-  const master = audio.createGain();
-  master.gain.value = .12;
-  master.connect(audio.destination);
-  // 简单混响
-  const delay = audio.createDelay(); delay.delayTime.value = .22;
-  const fb = audio.createGain(); fb.gain.value = .22;
-  delay.connect(fb); fb.connect(delay); delay.connect(master);
-
-  const seq = [
-    64, 64, 64, 0, 64, 64, 64, 0, 64, 67, 60, 62, 64, 0, 0, 0,
-    65, 65, 65, 65, 65, 64, 64, 64, 64, 62, 62, 64, 62, 0, 67, 0
-  ];
-  const beat = .34;
-  let i = 0;
-  const tick = () => {
-    if (!musicOn) return;
-    const n = seq[i % seq.length];
-    if (n) {
-      const t = audio.currentTime;
-      const o = audio.createOscillator();
-      const g = audio.createGain();
-      o.type = 'triangle';
-      o.frequency.value = noteFreq(n);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(.9, t + .01);
-      g.gain.exponentialRampToValueAtTime(.001, t + .85);
-      o.connect(g);
-      g.connect(master); g.connect(delay);
-      o.start(t); o.stop(t + .9);
-    }
-    i++;
-    musicTimer = setTimeout(tick, beat * 1000);
-  };
-  tick();
-}
-btnMusic.addEventListener('click', () => {
-  musicOn = !musicOn;
-  btnMusic.classList.toggle('on', musicOn);
-  if (musicOn) playMusic();
-  else { clearTimeout(musicTimer); }
-});
-
-/* ------------------------------ 动画循环 ------------------------------ */
+/* 动画循环 */
 const clock = new THREE.Clock();
-let elapsed = 0;
-
-function updateTour(dt) {
-  state.tourT = (state.tourT + dt / 46) % 1;
-  const t = state.tourT;
-  const p = camCurve.getPointAt(t);
-  const l = lookCurve.getPointAt(t);
-  camera.position.copy(p);
-  camera.lookAt(l);
-  state.pos.copy(p);
-}
-
-function updateFly(dt) {
-  const f = state.fly;
-  f.t += dt / f.dur;
-  const k = easeInOut(clamp(f.t, 0, 1));
-  camera.position.lerpVectors(f.fromPos, f.toPos, k);
-  const look = new THREE.Vector3().lerpVectors(f.fromLook, f.toLook, k);
-  camera.lookAt(look);
-  if (f.t >= 1) {
-    state.mode = 'free';
-    const dir = new THREE.Vector3().subVectors(f.toLook, f.toPos).normalize();
-    state.yaw = Math.atan2(-dir.x, -dir.z);
-    state.pitch = Math.asin(clamp(dir.y, -1, 1));
-    state.pos.copy(camera.position);
-    state.fly = null;
-  }
-}
-
-function updateFree(dt) {
-  const k = state.keys;
-  let mx = 0, mz = 0;
-  if (k.has('KeyW') || k.has('ArrowUp')) mz += 1;
-  if (k.has('KeyS') || k.has('ArrowDown')) mz -= 1;
-  if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
-  if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
-  mz += -state.joy.y;
-  mx += state.joy.x;
-  const len = Math.hypot(mx, mz);
-  if (len > 1) { mx /= len; mz /= len; }
-  const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 6.2 : 3.4) * dt;
-  if (mx || mz) {
-    const sin = Math.sin(state.yaw), cos = Math.cos(state.yaw);
-    const dx = (-sin * mz + cos * mx) * speed;
-    const dz = (-cos * mz - sin * mx) * speed;
-    const nx = state.pos.x + dx, nz = state.pos.z + dz;
-    if (!blocked(nx, nz)) { state.pos.x = nx; state.pos.z = nz; }
-    else if (!blocked(nx, state.pos.z)) { state.pos.x = nx; }
-    else if (!blocked(state.pos.x, nz)) { state.pos.z = nz; }
-  }
-  // 边界
-  const d = Math.hypot(state.pos.x, state.pos.z);
-  if (d > 46) { state.pos.x *= 46 / d; state.pos.z *= 46 / d; }
-  const bobT = elapsed * (len ? (k.has('ShiftLeft') ? 9 : 5.2) : 0);
-  const bob = len ? Math.sin(bobT) * .035 : 0;
-  camera.position.set(state.pos.x, EYE + bob, state.pos.z);
-  applyLook();
-}
-
-function updateDoor(dt) {
-  const dist = Math.hypot(camera.position.x - 0, camera.position.z - (D / 2 + 2.2));
-  const near = dist < 4.2;
-  const target = near ? 1 : 0;
-  state.doorOpen = lerp(state.doorOpen, target, 1 - Math.pow(.001, dt));
-  const ang = state.doorOpen * 1.95;
-  doorL.rotation.y = ang;
-  doorR.rotation.y = -ang;
-}
+let fireBoost = 1;
+let gateOpen = 0;
+const startT = performance.now();
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), .05);
-  elapsed += dt;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
 
-  if (state.mode === 'tour') updateTour(dt);
-  else if (state.mode === 'fly') updateFly(dt);
-  else updateFree(dt);
-
-  updateDoor(dt);
-
-  /* 雪 */
-  const camPos = camera.position;
-  const sp = snowGeo.attributes.position.array;
-  for (let i = 0; i < SNOW_N; i++) {
-    const yi = i * 3 + 1;
-    sp[yi] -= snowVel[i] * dt;
-    sp[i * 3] += Math.sin(elapsed * .7 + snowPhase[i]) * dt * .35;
-    if (sp[yi] < -1) {
-      sp[i * 3] = camPos.x + rr(-40, 40);
-      sp[yi] = 42;
-      sp[i * 3 + 2] = camPos.z + rr(-40, 40);
+  /* --- 漫游 --- */
+  if (state.tour) {
+    state.t += dt / TOUR_SEC;
+    if (state.t > 1) state.t -= 1;
+    tourCurve.getPointAt(state.t, _p1);
+    tourCurve.getPointAt(Math.min(1, state.t + 0.012), _p2);
+    camera.position.copy(_p1);
+    camera.lookAt(_p2);
+    // 轻微呼吸感
+    camera.position.y += Math.sin(t * 0.7) * 0.012;
+  } else {
+    /* --- 步行 --- */
+    let f = 0, s = 0;
+    if (keys['w'] || keys['arrowup']) f += 1;
+    if (keys['s'] || keys['arrowdown']) f -= 1;
+    if (keys['a'] || keys['arrowleft']) s -= 1;
+    if (keys['d'] || keys['arrowright']) s += 1;
+    f -= joyVec.y; s += joyVec.x;
+    const sp = (keys['shift'] ? 4.6 : 2.5) * dt;
+    if (f || s) {
+      const len = Math.hypot(f, s) || 1;
+      const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+      const dx = (-sinY * f / len + cosY * s / len) * sp;
+      const dz = (-cosY * f / len - sinY * s / len) * sp;
+      move(dx, dz);
     }
-    // 跟随相机（水平环绕）
-    if (Math.abs(sp[i * 3] - camPos.x) > 46) sp[i * 3] = camPos.x + rr(-40, 40);
-    if (Math.abs(sp[i * 3 + 2] - camPos.z) > 46) sp[i * 3 + 2] = camPos.z + rr(-40, 40);
+    camera.position.set(player.x, EYE, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  }
+
+  /* --- 门自动开合 --- */
+  const dDoor = Math.hypot(camera.position.x, camera.position.z - D / 2);
+  const shouldOpen = dDoor < 4.6 && Math.abs(camera.position.x) < 3.2 ? 1 : 0;
+  gateOpen += (shouldOpen - gateOpen) * Math.min(1, dt * 3.2);
+  doorPivotL.rotation.y = -gateOpen * 1.75;
+  doorPivotR.rotation.y = gateOpen * 1.75;
+
+  /* --- 火 --- */
+  fireBoost *= 0.985;
+  const fb = 1 + (fireBoost - 1) * 0.9;
+  for (const f of flames) {
+    const u = f.userData;
+    const k = 1 + Math.sin(t * u.sp + u.ph) * .18 + Math.sin(t * u.sp * 2.7 + u.ph) * .08;
+    f.scale.set(1.05 * k * (0.85 + fb * 0.2), u.base * k * fb, 1);
+    f.position.y = u.y + Math.sin(t * u.sp * .8 + u.ph) * .04;
+  }
+  fireSparks.forEach((s, i) => {
+    s.position.y += dt * s.userData.sp;
+    if (s.position.y > 1.6) s.position.y = .3;
+    s.material.opacity = 1;
+  });
+  const fl = fireG.userData.light;
+  fl.intensity = (12 + Math.sin(t * 9) * 2.2 + Math.sin(t * 23) * 1.4) * fb;
+  fl.position.z = Math.sin(t * 3) * .1;
+
+  /* --- 烟 --- */
+  smoke.forEach(s => {
+    s.position.y += dt * s.userData.sp;
+    s.position.x += Math.sin(t * .6 + s.userData.ph) * dt * .3;
+    s.material.rotation += dt * .05;
+    if (s.position.y > 16) s.position.y = PEAK + 1.0;
+    s.material.opacity = Math.max(0, .45 - (s.position.y - PEAK) * .04);
+  });
+
+  /* --- 烛光闪烁 --- */
+  chandUserFlames.forEach(f => {
+    const k = 1 + Math.sin(t * 7 + f.userData.ph) * .22;
+    f.scale.setScalar(k);
+  });
+  chandLight.intensity = 250 + Math.sin(t * 5.3) * 14;
+
+  /* --- 挂球微闪 --- */
+  treeG.userData.lmat.opacity = state.treeOn === false ? .22 : (.82 + Math.sin(t * 2.4) * .14);
+
+  /* --- 雪 --- */
+  const pos = snowGeo.attributes.position.array;
+  const vel = snowGeo.userData.vel;
+  for (let i = 0; i < SNOW_N; i++) {
+    const i3 = i * 3;
+    pos[i3 + 1] -= vel[i * 2] * dt;
+    pos[i3] += Math.sin(t * .7 + vel[i * 2 + 1]) * dt * .35;
+    if (pos[i3 + 1] < -0.2) {
+      pos[i3 + 1] = 30;
+      pos[i3] = camera.position.x + rnd(-38, 38);
+      pos[i3 + 2] = camera.position.z + rnd(-38, 38);
+    }
   }
   snowGeo.attributes.position.needsUpdate = true;
 
-  /* 火焰 */
-  flames.forEach((f, i) => {
-    const t = elapsed * f.userData.sp + f.userData.ph;
-    const s = f.userData.base * (.82 + Math.sin(t) * .13 + Math.sin(t * 2.7) * .06);
-    f.scale.set(s, s * (1.45 + Math.sin(t * 1.6) * .16), 1);
-    f.material.opacity = .72 + Math.sin(t * 3.1) * .18;
-    f.position.y = .18 + Math.abs(Math.sin(t * 1.3)) * .1 + i * .008;
-  });
-  const flick = .82 + Math.sin(elapsed * 7.3) * .09 + Math.sin(elapsed * 13.7) * .06;
-  fireLight.intensity = 3.2 * flick;
-  roomLight.intensity = 3.1 * (.97 + Math.sin(elapsed * 2.1) * .03);
+  /* --- 天空/星/极光 --- */
+  starMat.uniforms.uT.value = t;
+  auroraMat.uniforms.uT.value = t;
 
-  bulbMat.uniforms.uTime.value = elapsed;
-  auroraMat.uniforms.uTime.value = elapsed;
-  starGlow.material.opacity = .8 + Math.sin(elapsed * 1.7) * .15;
-  moonGlow.scale.setScalar(46 + Math.sin(elapsed * .6) * 1.5);
+  /* --- hover --- */
+  hoverT += dt;
+  if (hoverT > 0.08) {
+    hoverT = 0;
+    const p = pickTarget();
+    const g = p && p.dist < 4.4 ? p.group : null;
+    if (g !== hovered) {
+      if (hovered) hovered.userData.hs = 0;
+      hovered = g;
+      if (g && !state.tour) g.userData.hs = 1;
+      canvas.classList.toggle('pointing', !!g && !state.tour);
+    }
+    if (g && !state.tour) {
+      tip.textContent = g.userData.hot.label;
+      tip.style.left = pointerScreen.x + 'px';
+      tip.style.top = pointerScreen.y + 'px';
+      tip.style.opacity = 1;
+    } else {
+      tip.style.opacity = 0;
+    }
+  }
+  // 互动对象呼吸 / 摆动
+  for (const o of IHOT) {
+    const target = (o === hovered && !state.tour) ? 1 : 0;
+    o.userData.hs = (o.userData.hs || 0) + (target - (o.userData.hs || 0)) * Math.min(1, dt * 8);
+    const hs = o.userData.hs;
+    if (o.userData.wob) {
+      o.userData.wob *= 0.9;
+      o.rotation.z = Math.sin(t * 26) * 0.06 * o.userData.wob;
+    }
+    if (o === letterEnv) {
+      o.position.y = .86 + hs * .05 + Math.sin(t * 1.6) * .004;
+      o.rotation.y = -.28 + Math.sin(t * .9) * .03 + hs * .18;
+      o.userData.glow.intensity = 1.2 + hs * 2.4 + Math.sin(t * 2.2) * .4;
+    } else if (hs > 0.002 && o.isGroup) {
+      const s = 1 + hs * 0.03;
+      o.scale.setScalar(s);
+    }
+  }
+
+  if (!state.ready && performance.now() - startT > 300) {
+    state.ready = true;
+    LOADING.classList.add('hide');
+  }
 
   renderer.render(scene, camera);
 }
+animate();
 
-/* 自适应 */
+/* 初始设置 */
+btour.classList.add('on');
+btour.textContent = '停止漫游';
+state.treeOn = true;
+
+/* 调试机位：?at=desk / ?at=fire */
+{
+  const q = new URLSearchParams(location.search);
+  const at = q.get('at');
+  if (at === 'desk') { state.tour = false; player.x = -4.15; player.z = 3.3; player.yaw = 1.45; player.pitch = -0.3; }
+  if (at === 'fire') { state.tour = false; player.x = -2.6; player.z = -0.6; player.yaw = 1.5; player.pitch = -0.1; }
+  if (at === 'tree') { state.tour = false; player.x = 1.2; player.z = -1.6; player.yaw = -0.75; player.pitch = -0.05; }
+  if (at) { btour.classList.remove('on'); btour.textContent = '自动漫游'; }
+}
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
-  bulbMat.uniforms.uDpr.value = renderer.getPixelRatio();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 });
 
-/* 启动 */
-renderer.compile?.(scene, camera);
-animate();
+/* 卡片在开始漫游后淡出 */
+setTimeout(() => { if (!isTouch) document.getElementById('card').classList.add('hide'); }, 14000);
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => {
+  document.getElementById('card').classList.remove('hide');
+}, { once: true }));
 
-setTimeout(() => {
-  const l = document.getElementById('loading');
-  l.classList.add('hide');
-  setTimeout(() => { l.style.display = 'none'; }, 1200);
-  btnTour.classList.add('on');
-  btnTour.textContent = '停止漫游';
-}, 900);
-
-/* 暴露少量调试信息 */
-window.__xmas = { scene, camera, renderer, state };
 </script>
 </body>
 </html>
