@@ -62,6 +62,8 @@ canvas#c.pointing{cursor:pointer}
 #tip{position:fixed;z-index:40;left:0;top:0;padding:6px 11px;border-radius:999px;font-size:12px;
   background:rgba(16,13,10,.86);border:1px solid rgba(255,208,140,.4);color:#ffdfae;
   pointer-events:none;opacity:0;transition:opacity .16s;transform:translate(-50%,-150%);white-space:nowrap}
+/* 悬停气泡彻底停用：不再有任何跟随鼠标的浮层 */
+#tip{display:none!important;opacity:0!important}
 
 /* ---------- bubble ---------- */
 #bubble{position:fixed;left:50%;bottom:120px;z-index:35;transform:translate(-50%,8px);
@@ -1635,13 +1637,12 @@ const giftsOnTable = [
   gift(-.62, .5, .3, .22, .26, -.25, dining, 3),
   gift(.05, -.35, .2, .16, .2, .1, tableG, 1),
 ];
-gifts.push(...giftsOnTable);
+gifts.push(giftsOnTable[0], giftsOnTable[1]);
 giftsOnTable[0].position.y = .85;
 giftsOnTable[1].position.y = .85;
 giftsOnTable[2].position.y = .58;
 hot(gifts[0], '礼物 · 摇一摇', 'gift');
 hot(gifts[3], '礼物 · 摇一摇', 'gift');
-hot(giftsOnTable[1], '礼物 · 摇一摇', 'gift');
 
 /* 挂袜排（前墙内侧） */
 for (let i = 0; i < 4; i++) {
@@ -1839,7 +1840,9 @@ const treeSpots = [
   [-16.2, 3.4, 1.5], [16.6, -3.6, 1.4], [-7.6, -13.2, 1.3], [8.6, -14.2, 1.25],
   [-14.6, -16.2, 1.45], [14.6, 12.4, 1.3], [4.2, 27, 1.1], [-19.2, 12.4, 1.5], [19.4, 14.2, 1.45]
 ];
+const PARK = { x: 11.0, z: 12.6, rot: -2.05 };
 for (const [x, z, s] of treeSpots) {
+  if (Math.hypot(x - PARK.x, z - PARK.z) < 4.8) continue; // 给雪橇留出空地，避免树穿模
   conifer(x, z, s);
   if (Math.abs(x) < 12.5 && Math.abs(z) < 14.5) addCol(x, z, 1.5 * s, 1.5 * s);
 }
@@ -2427,7 +2430,8 @@ cookieHit.position.y = .07;
 cookiePlate.add(cookieHit);
 PICK_FIRST.push(cookieHit);
 hot(cookieHit, '饼干 · 咬一口', 'cookie');
-let plateEmpty = false;
+let plateEmpty = false, plateEmptyT = 0;
+const COOKIE_COOL = 30; // 吃完后 30s 才允许重新摆一盘
 
 /* 碎屑 */
 const crumbMat = std({ color: 0xa9713a, roughness: .92 });
@@ -2636,6 +2640,12 @@ function openGift2(rec) {
 const sChomp = () => { noiseHit(.16, .13, 2600, 700, 'lowpass', .9); sweep(240, 130, .09, .05, 'triangle'); };
 function bitePlate() {
   if (plateEmpty) {
+    // 吃完后先冷却 30s，期间再点只会提示，不会继续"咬"
+    const left = COOKIE_COOL - (performance.now() - plateEmptyT) / 1000;
+    if (left > 0) {
+      bubble(`饼干吃完了 —— 再等 ${Math.ceil(left)} 秒就能重新摆一盘。`, 2200);
+      return;
+    }
     COOKIES.forEach((c, i) => {
       c.bites = 0;
       c.m.visible = true;
@@ -2665,9 +2675,11 @@ function bitePlate() {
   sChomp();
   if (!COOKIES.some(k => k.bites < 3)) {
     plateEmpty = true;
-    hot(cookieHit, '空盘子 · 重新摆一盘', 'cookie');
+    plateEmptyT = performance.now();
+    COOKIES.forEach(k => { k.m.visible = false; });
+    hot(cookieHit, '饼干吃完了 · 30 秒后可重新摆一盘', 'cookie');
     burst(wp.x, wp.y + .12, wp.z, 14, 0xfff2d8, .4, .5, 1.0);
-    setTimeout(() => bubble('盘子空了，只剩几粒碎屑 —— 再点一下盘子，能重新摆一盘。'), 520);
+    setTimeout(() => bubble('饼干吃完了 —— 盘子空了，等 30 秒再点盘子重新摆一盘。'), 520);
   } else {
     bubble(pick(['咬了一口，碎屑掉在盘子上。', '又少一块。', '最后一口，盘底露出来了。']), 2600);
   }
@@ -3326,7 +3338,8 @@ function tryPick() {
   document.body.dataset.pick = (p ? p.group.userData.hot.act + ':' + p.dist.toFixed(1) : 'none')
     + '|p=' + pointer.x.toFixed(2) + ',' + pointer.y.toFixed(2) + '|n=' + IHOT.length;
   if (!p) return;
-  const reach = p.group.userData.hot.act === 'snowman' ? 9 : 5.2;
+  const FAR_ACTS = { snowman: 9, santa: 9.5, deerA: 10, deerB: 10, sack: 9.5 };
+  const reach = FAR_ACTS[p.group.userData.hot.act] || 5.2;
   if (p.dist > reach) { bubble('再走近一点，才看得清。'); return; }
   doAction(p.group.userData.hot.act, p.group);
 }
@@ -3607,8 +3620,13 @@ function doAction(act, obj) {
       burst(0, H + .4, D / 2 + .6, m === 2 ? 4 : 22, m === 2 ? 0x8899aa : 0xffdca8, .9, .7, 1.2);
       break;
     }
-    case 'santa': {
-      triggerSanta(false);
+    case 'deerA':
+    case 'deerB': {
+      deerHi(act === 'deerB' ? 'b' : 'a');
+      break;
+    }
+    case 'sack': {
+      sackDig();
       break;
     }
     case 'window': {
@@ -4143,87 +4161,198 @@ function coneM(r, h, mat, x, y, z, parent, seg = 10) {
   m.position.set(x, y, z); m.castShadow = true;
   (parent || scene).add(m); return m;
 }
-const SANTA = { on: false, t: 0, dur: 17, next: 13, dropped: false, grp: null, curve: null, dir: 1 };
-{
-  const g = group(0, 26, -40);
-  g.visible = false;
-  const red = std({ color: 0xc42a22, roughness: .58, emissive: 0x5a100c, emissiveIntensity: .8 });
-  const wood = std({ color: 0x7d3624, roughness: .78, emissive: 0x210b06, emissiveIntensity: .6 });
-  const gold = std({ color: 0xe8b455, roughness: .32, metalness: .8, emissive: 0x6a4409, emissiveIntensity: .55 });
-  const fur = std({ color: 0xfdf8f0, roughness: .92, emissive: 0x3a3630, emissiveIntensity: .5 });
-  const skin = std({ color: 0xf6d2ad, roughness: .8, emissive: 0x3a2417, emissiveIntensity: .45 });
-  const deer = std({ color: 0x8a5f40, roughness: .88, emissive: 0x241408, emissiveIntensity: .55 });
-  const deerDk = std({ color: 0x5d3d29, roughness: .9, emissive: 0x180d06, emissiveIntensity: .5 });
-  const antler = std({ color: 0xe2cfa8, roughness: .78, emissive: 0x33280f, emissiveIntensity: .5 });
-  // 雪橇（本体在后方 +x 方向）
-  const body = box(1.9, .62, 1.0, wood, 0, .72, 0, g);
-  box(1.5, .2, .86, red, .06, 1.0, 0, g);
-  const runL = box(2.3, .08, .1, gold, -.1, .4, .5, g);
-  const runR = box(2.3, .08, .1, gold, -.1, .4, -.5, g);
-  box(.1, .3, .1, gold, 1.0, .55, .5, g); box(.1, .3, .1, gold, 1.0, .55, -.5, g);
-  // 礼物袋
-  ball(.42, std({ color: 0x8f2b22, roughness: .95 }), -.55, 1.0, 0, g);
-  // 圣诞老人
-  ball(.26, red, .18, 1.28, 0, g);          // 身体
-  ball(.19, skin, .18, 1.62, 0, g);         // 头
-  ball(.2, fur, .18, 1.5, .02, g).scale.set(.9, .7, .9); // 胡子
-  coneM(.2, .34, red, .18, 1.82, 0, g, 10); // 帽子
-  ball(.07, fur, .18, 2.0, 0, g);           // 帽球
-  box(.5, .1, .22, red, .5, 1.34, 0, g);    // 手臂
-  // 两只驯鹿（在 -x 前方）
-  for (const dz of [-.62, .62]) {
-    const d = group(-2.1, 0, dz, g);
-    const bd = ball(.34, deer, 0, 1.02, 0, d);
-    bd.scale.set(1.35, .95, .85);
-    ball(.22, deer, .5, 1.2, 0, d);
-    cyl(.09, .1, .5, 7, deerDk, .62, 1.32, 0, d).rotation.z = -.9;
-    ball(.13, deer, .8, 1.44, 0, d);
-    ball(.07, deerDk, .9, 1.4, 0, d);
-    for (const s of [-1, 1]) {
-      const a1 = cyl(.022, .028, .34, 5, antler, .82, 1.62, s * .07, d);
-      a1.rotation.z = -.4; a1.rotation.x = s * .5;
-      cyl(.016, .02, .22, 5, antler, .9, 1.78, s * .16, d).rotation.x = s * .8;
-    }
-    for (const sx of [-.22, .2]) for (const sz of [-.2, .2]) {
-      cyl(.045, .035, .78, 6, deerDk, sx, .42, sz, d);
-    }
-    ball(.09, fur, .35, 1.28, 0, d); // 铃铛/围脖
-    d.rotation.z = -.06;
-  }
-  // 缰绳
-  const reign = cyl(.012, .012, 2.4, 4, wood, -.9, 1.16, 0, g);
-  reign.rotation.z = Math.PI / 2 - .06;
-  // 把模型旋到「驯鹿朝 +z」（模型里驯鹿在 -x，绕 y 转 +90° 后正好指 +z）
-  const inner = group(0, 0, 0, g);
-  inner.rotation.y = Math.PI / 2;
-  // 先把子节点快照出来再搬（直接 while 搬会把 inner 自己搬进 inner，留下一个不旋转的残件）
-  for (const c of g.children.slice()) if (c !== inner) inner.add(c);
-  // 暖光 + 金色光晕：夜里也能一眼看到
-  const pl = new THREE.PointLight(0xffc888, 2.6, 26, 2);
-  pl.position.set(0, 1.5, 0); g.add(pl);
-  const [gc2, gx2] = cv(128, 128);
-  const gg2 = gx2.createRadialGradient(64, 64, 2, 64, 64, 62);
-  gg2.addColorStop(0, 'rgba(255,238,196,.85)');
-  gg2.addColorStop(.45, 'rgba(255,196,120,.3)');
-  gg2.addColorStop(1, 'rgba(255,170,90,0)');
-  gx2.fillStyle = gg2; gx2.fillRect(0, 0, 128, 128);
-  const gt2 = new THREE.CanvasTexture(gc2); gt2.colorSpace = THREE.SRGBColorSpace;
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: gt2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
-  }));
-  glow.scale.set(5.2, 5.2, 1); glow.position.set(0, 1.2, 0); g.add(glow);
-  shadowAll(g, true, false);
-  SANTA.grp = g;
+/* ================= 停在院子里的圣诞车队（雪橇 + 两只驯鹿 + 圣诞老人） ================= */
+/* 不再有空中飞行：全部落地、有接触阴影、可近距离点着玩 */
+const SANTA = { grp: null, p: {}, cool: {} };
+const SANTA_ANIM = { wave: 0, nod: 0, da: 0, db: 0, sack: 0, puffs: [] };
 
-  // 飞行轨迹：压低压近，保证在院子里抬头就能整个看到（不再从画外飞过）
-  const pts = [
-    new THREE.Vector3(-26, 13.6, -14), new THREE.Vector3(-17, 11.9, -6.5),
-    new THREE.Vector3(-8, 10.9, -.5), new THREE.Vector3(0, 10.6, 3.2),
-    new THREE.Vector3(8.5, 11.0, 2.6), new THREE.Vector3(15.5, 12.3, -2.5),
-    new THREE.Vector3(21, 14.2, -9)
-  ];
-  SANTA.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .4);
+/* 单击时的冷气团（3 秒消散） */
+function deerPuff(wp) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex, color: 0xe6f4ff, transparent: true, opacity: .7, depthWrite: false
+  }));
+  sp.position.copy(wp);
+  sp.scale.setScalar(.24);
+  scene.add(sp);
+  SANTA_ANIM.puffs.push({ sp, t: 0 });
 }
+
+{
+  const g = group(PARK.x, 0, PARK.z);
+  g.rotation.y = PARK.rot;
+
+  /* ---- 材质：暖、圆、绘本感 ---- */
+  const bodyWood = std({ color: 0x8c2f24, roughness: .62, emissive: 0x3a0f0a, emissiveIntensity: .35 });
+  const bodyDeep = std({ color: 0x6b2119, roughness: .72, emissive: 0x2a0a06, emissiveIntensity: .3 });
+  const velvet = std({ color: 0xa8322a, roughness: .96 });
+  const goldTrim = std({ color: 0xe8bd72, roughness: .28, metalness: .7, emissive: 0x6a4a12, emissiveIntensity: .45 });
+  const iron = std({ color: 0x4a4b52, roughness: .42, metalness: .55, emissive: 0x14151a, emissiveIntensity: .3 });
+  const furA = std({ color: 0x9c6b45, roughness: .95 });
+  const furB = std({ color: 0xbb8b60, roughness: .95 });
+  const furCream = std({ color: 0xe8cbab, roughness: .96 });
+  const hoofM = std({ color: 0x3b2b21, roughness: .7 });
+  const antlerM = std({ color: 0xd8bb8e, roughness: .8 });
+  const scarfM = std({ color: 0xb63a30, roughness: .95 });
+  const sockRed = std({ color: 0xb02a24, roughness: .92 });
+  const santaWhite = std({ color: 0xfdf7ec, roughness: .95 });
+  const bootM = std({ color: 0x201c1b, roughness: .5 });
+  const skinM = std({ color: 0xf3c9a2, roughness: .82, emissive: 0x3a1c0c, emissiveIntensity: .5 });
+  const dark = std({ color: 0x241d18, roughness: .5 });
+
+  /* ---- 雪橇：深红木身 + 金边 + 弯翘滑轨 ---- */
+  const sleigh = group(0, 0, 0, g);
+  box(1.04, .34, 1.86, bodyWood, 0, .50, 0, sleigh);
+  box(1.1, .07, 1.94, goldTrim, 0, .69, 0, sleigh);
+  box(1.02, .46, .1, bodyDeep, 0, .88, -.9, sleigh);     // 靠背
+  box(.96, .3, .1, bodyDeep, 0, .62, .9, sleigh);         // 前挡
+  box(.86, .12, 1.1, velvet, 0, .72, -.02, sleigh);       // 坐垫
+  // 滑轨（略压进雪里 y=.10，前端上翘）
+  for (const sx of [-.36, .36]) {
+    const rn = cyl(.042, .042, 2.1, 12, iron, sx, .105, -.06, sleigh);
+    rn.rotation.x = Math.PI / 2;
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(.3, .042, 8, 16, Math.PI * .62), iron);
+    arc.position.set(sx, .40, .92);
+    arc.rotation.y = -Math.PI / 2;
+    arc.rotation.z = -Math.PI * .5;
+    arc.castShadow = true; sleigh.add(arc);
+    cyl(.03, .03, .22, 8, iron, sx, .86, 1.19, sleigh);   // 滑轨尖
+    // 支撑
+    box(.06, .24, .06, iron, sx, .30, -.6, sleigh);
+    box(.06, .24, .06, iron, sx, .30, .55, sleigh);
+  }
+  // 车身金色镶边
+  for (const sz of [-.93, .93]) box(1.06, .04, .05, goldTrim, 0, .55, sz, sleigh);
+  // 车头小马灯
+  const lampG = group(0, .86, 1.06, sleigh);
+  cyl(.02, .02, .3, 6, iron, 0, -.15, 0, lampG);
+  box(.15, .19, .15, std({ color: 0x2a2622, roughness: .5 }), 0, .1, 0, lampG);
+  const flame = box(.10, .13, .10, new THREE.MeshBasicMaterial({ color: 0xffd79a }), 0, .1, 0, lampG, false, false);
+  const lanternL = new THREE.PointLight(0xffc27a, 2.2, 6.5, 2);
+  lanternL.position.set(0, 1.0, 1.16); lampG.add(lanternL);
+
+  /* ---- 车尾礼物袋（鼓鼓的，露出礼盒角） ---- */
+  const sack = group(0, .62, -1.02, sleigh);
+  const sackBall = ball(.46, std({ color: 0x6f3a24, roughness: .98 }), 0, .18, 0, sack, 16);
+  sackBall.scale.set(1.06, .95, 1.0);
+  ball(.3, std({ color: 0x7d4227, roughness: .98 }), 0, .5, -.02, sack, 14);
+  cyl(.13, .2, .16, 12, std({ color: 0x8a4a2a, roughness: .98 }), 0, .62, 0, sack); // 袋口
+  for (const [gx, gz, gw, gc] of [[-.2, .3, .2, 0x3f7a55], [.24, .22, .17, 0xc2483e], [.02, -.34, .18, 0xd8b355]]) {
+    const bg = group(gx, .36 + .1, gz, sack);
+    bg.rotation.y = gx * 1.6;
+    box(gw, gw * .9, gw, std({ color: gc, roughness: .85 }), 0, 0, 0, bg);
+    box(gw * 1.04, gw * .95, .022, goldTrim, 0, 0, 0, bg);
+    box(.022, gw * .95, gw * 1.04, goldTrim, 0, 0, 0, bg);
+  }
+
+  /* ---- 驯鹿 ---- */
+  function deer(px, pz, headUp, fur, lead) {
+    const d = group(px, 0, pz, g);
+    const body = ball(.3, fur, 0, 1.06, 0, d, 16);
+    body.scale.set(.7, .8, 1.22);
+    ball(.235, fur, 0, 1.12, .3, d, 14).scale.set(.8, .82, .86);   // 胸
+    ball(.2, fur, 0, 1.04, -.38, d, 14);                          // 臀
+    cyl(.045, .055, .26, 8, fur, 0, 1.0, -.52, d).rotation.x = Math.PI / 2 - .3; // 尾
+    // 四条腿：上段 + 下段（有小弯，不是直棍）
+    for (const sx of [-.19, .19]) for (const [sz, sgn] of [[.34, 1], [-.34, -1]]) {
+      const up = cyl(.062, .05, .34, 8, fur, sx, .78, sz, d);
+      up.rotation.z = sx > 0 ? -.06 : .06;
+      const mid = cyl(.048, .04, .34, 8, fur, sx, .44, sz + sgn * .02, d);
+      mid.rotation.x = sgn * .07;
+      ball(.055, hoofM, sx, .24, sz + sgn * .05, d, 10).scale.set(1, .8, 1.1);
+      ball(.06, hoofM, sx, .07, sz + sgn * .05, d, 10).scale.set(1.05, .55, 1.2); // 蹄踩进雪里
+    }
+    // 脖子 + 头（可点头 / 摇头 / 抖耳朵）
+    const neck = group(0, 1.12, .3, d);
+    neck.rotation.x = headUp;
+    const nc = cyl(.11, .15, .5, 10, fur, 0, .22, .06, neck);
+    nc.rotation.x = -.34;
+    const head = group(0, .48, .16, neck);
+    ball(.155, fur, 0, 0, 0, head, 14).scale.set(1, 1.05, 1.15);
+    ball(.105, furCream, 0, -.045, .16, head, 12).scale.set(.95, .85, 1.15); // 吻部
+    ball(.032, hoofM, 0, -.06, .26, head, 8);                                // 鼻头
+    for (const sx of [-.075, .075]) ball(.026, dark, sx, .05, .13, head, 8);  // 眼
+    // 耳朵
+    const ears = [];
+    for (const sx of [-1, 1]) {
+      const ear = group(sx * .1, .13, -.02, head);
+      const ec = coneM(.055, .16, fur, 0, .06, 0, ear, 8);
+      ec.rotation.z = sx * .5;
+      ears.push(ear);
+    }
+    // 鹿角（三支）
+    for (const sx of [-1, 1]) {
+      const base = cyl(.022, .028, .3, 6, antlerM, sx * .07, .2, -.02, head);
+      base.rotation.z = -sx * .32;
+      for (const k of [0, 1]) {
+        const br = cyl(.014, .02, .24, 5, antlerM, sx * (.11 + k * .09), .38 + k * .1, -.03, head);
+        br.rotation.z = -sx * (1.0 - k * .5);
+        br.rotation.x = -.2;
+      }
+      cyl(.012, .016, .18, 5, antlerM, sx * .06, .44, .06, head).rotation.x = -.5;
+    }
+    // 颈铃 + 红围巾
+    const bell = ball(.055, goldTrim, 0, .44, .22, neck, 10);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(.15, .048, 8, 14), scarfM);
+    scarf.position.set(0, .3, .1); scarf.rotation.x = Math.PI / 2 - .25; scarf.castShadow = true; neck.add(scarf);
+    // 领头那只：柔和发光红鼻子
+    let noseLight = null;
+    if (lead) {
+      const nose = ball(.055, new THREE.MeshStandardMaterial({
+        color: 0xff5a4a, emissive: 0xff4a38, emissiveIntensity: 2.2, roughness: .5
+      }), 0, -.06, .265, head, 12);
+      noseLight = new THREE.PointLight(0xff6a52, 1.1, 2.4, 2);
+      noseLight.position.set(0, -.06, .3); head.add(noseLight);
+    }
+    d.rotation.y = px > 0 ? -.12 : .1;
+    g.add(d);
+    return { grp: d, neck, head, ears, bell, santa: false, lead };
+  }
+  const deerA = deer(-.62, 2.42, -.34, furA, true);   // 稍低头
+  const deerB = deer(.62, 2.86, .08, furB, false);   // 略抬头
+
+
+
+  /* ---- 缰绳：自然垂在雪橇到驯鹿之间 ---- */
+  const reignPts = [
+    new THREE.Vector3(0, .86, 1.0),
+    new THREE.Vector3(-.18, .52, 1.7),
+    new THREE.Vector3(-.4, .18, 2.2),
+    new THREE.Vector3(-.52, 1.25, 2.42)
+  ];
+  const reignCurve = new THREE.CatmullRomCurve3(reignPts);
+  const reignMesh = new THREE.Mesh(new THREE.TubeGeometry(reignCurve, 24, .018, 6, false),
+    std({ color: 0x6a4a2e, roughness: .9 }));
+  reignMesh.castShadow = true; g.add(reignMesh);
+
+  /* ---- 接地：推雪堆 + 接触阴影 ---- */
+  const snowM = std({ color: 0xf2f8ff, roughness: .88 });
+  const drift = (x, z, r, sy = .5) => {
+    const m = ball(r, snowM, x, .02, z, g, 14);
+    m.scale.set(1.5, sy, 1.15);
+    m.position.y = -r * sy * .55;
+  };
+  drift(0, 1.1, .46, .3); drift(-.82, .35, .4, .26); drift(.86, -.15, .38, .24);
+  drift(0, -.95, .48, .28); drift(-.62, 2.42, .34, .22); drift(.62, 2.86, .34, .22);
+  drift(-1.15, 2.0, .3, .2); drift(1.5, .5, .3, .2);
+  // 场景整体补一盏暖光，避免夜里发灰发黑
+  const fill = new THREE.PointLight(0xffc488, 3.4, 11, 2);
+  fill.position.set(-.6, 2.5, .4); g.add(fill);
+  const fill2 = new THREE.PointLight(0xffd2a0, 2.2, 8, 2);
+  fill2.position.set(0, 1.9, 2.5); g.add(fill2);
+
+  /* ---- 热区（圣诞老人已按反馈移除，只留驯鹿与礼物袋） ---- */
+  hot(deerA.grp, '驯鹿 · 摸摸头', 'deerA');
+  hot(deerB.grp, '驯鹿 · 摸摸头', 'deerB');
+  hot(sack, '礼物袋 · 掏一下', 'sack');
+
+  SANTA.grp = g;
+  SANTA.p = { deerA, deerB, sack, sackBall, lamp: flame, lanternL };
+  shadowAll(g, true, true);
+  // 碰撞：别让人从雪橇里穿过去
+  addCol(PARK.x + .4, PARK.z + .2, 1.6, 1.6);
+  addCol(PARK.x - 1.2, PARK.z + 1.4, 1.2, 1.2);
+}
+
 const _sp1 = new THREE.Vector3(), _sp2 = new THREE.Vector3();
 function sBells() {
   if (!actx) return;
@@ -4233,52 +4362,64 @@ function sBells() {
   }
   noiseHit(.26, .04, 4200, 1900, 'highpass', .8);
 }
-function triggerSanta(auto) {
-  if (SANTA.on) return;
-  SANTA.on = true; SANTA.t = 0; SANTA.dropped = false;
-  SANTA.grp.visible = true;
-  sBells();
-  if (!auto) {
-    chime(true);
-    bubble('屋顶上传来铃铛声 —— 圣诞老人压低了雪橇，从烟囱上飞过去。', 5200);
+/* ---- 近距离互动：摸驯鹿 / 掏礼物袋 ---- */
+const SACK_LINES = [
+  '签文：今夜宜早睡，宜热可可，宜想念一个人。',
+  '签文：你今年做得已经够好了，剩下的交给雪。',
+  '签文：把想说的话写在纸上，折成星星挂起来。',
+  '签文：慢慢来，雪落得也不急。',
+  '签文：明年会有一件小事，刚好如你所愿。'
+];
+
+function deerHi(which) {
+  if (which === 'b') { SANTA_ANIM.db = 1.5; } else { SANTA_ANIM.da = 1.5; }
+  const d = which === 'b' ? SANTA.p.deerB : SANTA.p.deerA;
+  const wp = new THREE.Vector3();
+  d.head.getWorldPosition(wp);
+  const fwd = new THREE.Vector3();
+  d.head.getWorldDirection(fwd);
+  wp.addScaledVector(fwd, .26);
+  wp.y += .04;
+  deerPuff(wp);
+  // 颈铃清脆一声
+  if (actx) {
+    const tt = actx.currentTime;
+    noteAt(sfxGain, 1760, tt, .5, .05, 'sine');
+    noteAt(sfxGain, 2640, tt + .01, .38, .03, 'sine');
+    noiseHit(.12, .05, 5200, 2600, 'highpass', .5);
   }
+  bubble(pick(['驯鹿晃了晃脑袋，鼻尖呼出一团白气。', '它抖了抖耳朵，颈铃轻轻响了一声。', '它低头蹭了蹭你的手，胡子上全是霜。']), 4200);
 }
-function santaDrop() {
-  // 从雪橇上往下抛一个发光小礼盒，落进院子
-  const p = new THREE.Vector3();
-  SANTA.grp.getWorldPosition(p);
-  const gx = clamp(p.x * .18, -7, 7), gz = D / 2 + rnd(4, 8);
-  const [c, x] = cv(64, 64);
-  const g2 = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g2.addColorStop(0, 'rgba(255,255,255,1)');
-  g2.addColorStop(.4, 'rgba(255,226,160,.9)');
-  g2.addColorStop(1, 'rgba(255,190,110,0)');
-  x.fillStyle = g2; x.fillRect(0, 0, 64, 64);
+
+function sackDig() {
+  const now = performance.now() / 1000;
+  if ((SANTA.cool.sack || 0) > now) {
+    bubble('礼物袋刚翻过，缓一缓再掏。', 1800);
+    return;
+  }
+  SANTA.cool.sack = now + 6;
+  SANTA_ANIM.sack = 1;
+  const wp = new THREE.Vector3();
+  SANTA.p.sack.getWorldPosition(wp);
+  burst(wp.x, wp.y + .55, wp.z, 16, 0xffe3ab, 1.1, 1.3, 1.2);
+  // 弹出一颗迷你发光彩球
+  const [c, x2] = cv(64, 64);
+  const gg = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gg.addColorStop(0, 'rgba(255,255,255,1)');
+  gg.addColorStop(.35, 'rgba(255,226,158,.92)');
+  gg.addColorStop(1, 'rgba(255,190,110,0)');
+  x2.fillStyle = gg; x2.fillRect(0, 0, 64, 64);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tx, color: 0xffe6b8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  const orb = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tx, color: 0xffe9c0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
   }));
-  sp.position.set(p.x, p.y - 1.2, p.z); sp.scale.setScalar(1.6);
-  scene.add(sp);
-  const st = { t: 0, landed: false };
-  const fall = { sp, st, gx, gz, y: p.y - 1.2 };
-  SANTA_fall.push(fall);
-}
-const SANTA_fall = [];
-function santaLand(f) {
-  burst(f.gx, 1.0, f.gz, 26, 0xffe0a8, 1.4, 1.0, 1.1);
+  orb.position.set(wp.x, wp.y + .7, wp.z);
+  orb.scale.setScalar(.5);
+  scene.add(orb);
+  SANTA_ANIM.orb = { sp: orb, t: 0 };
   chime(true);
-  const boxM = std({ color: 0x9c2b28, roughness: .7 });
-  const rib = std({ color: 0xe6c67a, roughness: .5 });
-  const g = group(f.gx, 0, f.gz);
-  box(.42, .34, .42, boxM, 0, .17, 0, g);
-  box(.5, .06, .5, rib, 0, .17, 0, g);
-  box(.06, .34, .5, rib, 0, .17, 0, g);
-  g.userData.t = 0;
-  SANTA_DROPS.push(g);
-  bubble('雪橇上掉下来一个小小的礼盒，落在院子里。', 3800);
+  bubble(pick(SACK_LINES), 5200);
 }
-const SANTA_DROPS = [];
 
 /* ---------- 6. 点击夜空 / 月亮也能召唤雪橇 ---------- */
 addEventListener('pointerup', e => {
@@ -4387,56 +4528,56 @@ function updateV21(dt, t) {
     }
   }
 
-  /* 圣诞老人 */
-  SANTA.next -= dt;
-  if (!SANTA.on && SANTA.next <= 0) { triggerSanta(true); SANTA.next = rnd(46, 70); }
-  if (SANTA.on) {
-    SANTA.t += dt / SANTA.dur;
-    const k = clamp(SANTA.t, 0, 1);
-    SANTA.curve.getPointAt(k, _sp1);
-    SANTA.curve.getPointAt(Math.min(1, k + .01), _sp2);
-    // 上下起伏 + 远近缩放
-    _sp1.y += Math.sin(t * 1.6) * .45 + Math.sin(t * 3.1) * .12;
-    _sp1.z += Math.sin(t * .9) * .6;
-    SANTA.grp.position.copy(_sp1);
-    // 朝向完全自己算（yaw 沿轨迹 + 轻微抬升/侧倾），不依赖 lookAt，避免出现竖起来的怪姿势
-    const _dx = _sp2.x - _sp1.x, _dz = _sp2.z - _sp1.z;
-    const _yaw = Math.atan2(_dx, _dz);
-    const _pit = -Math.atan2(_sp2.y - _sp1.y, Math.max(.001, Math.hypot(_dx, _dz))) * .55;
-    SANTA.grp.rotation.set(_pit, _yaw, Math.sin(t * 1.4) * .05);
-    const near = 1.35 + Math.sin(SANTA.t * Math.PI) * .12;
-    SANTA.grp.scale.setScalar(near);
-    // 金色星尘
-    if (Math.random() < dt * 26) {
-      burst(_sp1.x, _sp1.y - .3, _sp1.z, 2, 0xffd98a, .5, .3, 1.5);
+  /* 圣诞车队：落地待机微动作（点头 / 摇耳 / 呼气 / 袋子鼓动 / 马灯呼吸） */
+  {
+    const P = SANTA.p;
+    // 驯鹿：点头 / 抖耳 / 呼吸
+    if (SANTA_ANIM.da > 0) SANTA_ANIM.da = Math.max(0, SANTA_ANIM.da - dt);
+    if (SANTA_ANIM.db > 0) SANTA_ANIM.db = Math.max(0, SANTA_ANIM.db - dt);
+    for (const [d, key, ph] of [[P.deerA, SANTA_ANIM.da, 0], [P.deerB, SANTA_ANIM.db, 1.7]]) {
+      if (!d) continue;
+      const boost = key > 0 ? Math.min(1, key / .5) : 0;
+      d.neck.rotation.x = (d === P.deerA ? -.34 : .06) + Math.sin(t * 1.15 + ph) * .035 - boost * Math.sin(t * 9) * .16;
+      d.head.rotation.y = Math.sin(t * .8 + ph) * .06 + boost * Math.sin(t * 11) * .22;
+      d.ears.forEach((e, i) => { e.rotation.x = boost > 0 ? Math.sin(t * 16 + i) * .5 * boost : Math.sin(t * 1.3 + ph + i) * .05; });
     }
-    if (!SANTA.dropped && k > .58) { SANTA.dropped = true; santaDrop(); sBells(); }
-    if (k >= 1) {
-      SANTA.on = false; SANTA.grp.visible = false;
+    // 冷却白气：3 秒消散
+    for (let i = SANTA_ANIM.puffs.length - 1; i >= 0; i--) {
+      const q = SANTA_ANIM.puffs[i];
+      q.t += dt;
+      const k = Math.min(1, q.t / 3);
+      q.sp.position.y += dt * .16;
+      q.sp.position.z += dt * .1;
+      q.sp.scale.setScalar(.24 + k * .5);
+      q.sp.material.opacity = .7 * (1 - k) * (k < .12 ? k / .12 : 1);
+      if (k >= 1) {
+        scene.remove(q.sp); q.sp.material.dispose();
+        SANTA_ANIM.puffs.splice(i, 1);
+      }
     }
-  }
-  for (let i = SANTA_fall.length - 1; i >= 0; i--) {
-    const f = SANTA_fall[i];
-    f.st.t += dt;
-    const k = Math.min(1, f.st.t / 1.5);
-    f.sp.position.y = f.y - k * k * (f.y - 1.0);
-    f.sp.position.x += (f.gx - f.sp.position.x) * dt * k;
-    f.sp.position.z += ((D / 2 + 6) + (f.gz - D / 2 - 6) * k - f.sp.position.z) * dt * .2;
-    f.sp.scale.setScalar(1.6 * (1 - k * .45) + Math.sin(f.st.t * 12) * .06);
-    f.sp.material.opacity = 1 - k * .1;
-    if (k >= 1) {
-      f.sp.material.opacity = 0;
-      scene.remove(f.sp); f.sp.material.map.dispose(); f.sp.material.dispose();
-      santaLand(f);
-      SANTA_fall.splice(i, 1);
+    // 礼物袋鼓动 + 弹出的彩球
+    if (SANTA_ANIM.sack > 0) {
+      SANTA_ANIM.sack = Math.max(0, SANTA_ANIM.sack - dt);
+      const k = SANTA_ANIM.sack;
+      const puff = 1 + Math.sin((1 - k) * Math.PI) * .12;
+      if (P.sackBall) { P.sackBall.scale.set(1.06 * puff, .95 / puff * 1.04, 1.0 * puff); }
     }
-  }
-  for (const g of SANTA_DROPS) {
-    g.userData.t += dt;
-    if (g.userData.t < .4) {
-      const k = g.userData.t / .4;
-      g.scale.setScalar(.2 + .8 * k);
-      g.position.y = (1 - k) * .2;
+    if (SANTA_ANIM.orb) {
+      const o = SANTA_ANIM.orb;
+      o.t += dt;
+      o.sp.position.y += dt * .55;
+      o.sp.material.opacity = Math.max(0, 1 - o.t / 1.6);
+      o.sp.scale.setScalar(.5 + Math.sin(o.t * 6) * .04 + o.t * .1);
+      if (o.t > 1.6) {
+        scene.remove(o.sp); o.sp.material.dispose();
+        SANTA_ANIM.orb = null;
+      }
+    }
+    // 马灯暖光轻微呼吸
+    if (P.lanternL) {
+      const f = .82 + Math.sin(t * 3.1) * .1 + Math.sin(t * 7.7) * .05;
+      P.lanternL.intensity = 2.2 * f;
+      if (P.lamp && P.lamp.material) P.lamp.material.opacity = 1;
     }
   }
 }
@@ -4552,7 +4693,11 @@ function runFinale() {
     bubble('灯还亮着。想再看一次，就再点一次「点亮全屋」。', 4200);
   }, 7600);
 }
-$('bsanta').addEventListener('click', () => { unlock(); triggerSanta(false); });
+$('bsanta').addEventListener('click', () => {
+  unlock();
+  flyTo(14.6, 1.68, 9.2, 11.0, 1.15, 12.4, .9);
+  bubble('院子右边停着雪橇 —— 点圣诞老人、驯鹿或礼物袋，都会有反应。', 5600);
+});
 $('bfinale').addEventListener('click', () => { unlock(); runFinale(); });
 
 /* ============ 循环 ============ */
@@ -4846,8 +4991,8 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
         } else if (tt === 'lights') {
           cycleLights(); cycleLights();
         } else if (tt === 'santa') {
-          triggerSanta(true);
-          SANTA.t = .56;
+          // 自检：直接站到雪橇景观区前
+          flyTo(14.6, 1.68, 9.2, 11.0, 1.15, 12.4, .55);
         } else if (tt === 'music') {
           bootMusic();
         } else if (tt === 'finale') {
