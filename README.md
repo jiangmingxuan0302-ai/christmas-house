@@ -140,3 +140,24 @@
 
 ### 调试钩子
 - `?at=door|chair|gift|path|sky...` 机位不变；`?t=giant|finale` 自检不变；`document.body.dataset` 新增 `cam` / `dk`（门轴 k/target）/ `stand`（起身锚点）/ `door`（open|closed）。
+
+## v27 平安果 3 段状态机 + 音频单实例化
+
+### 1) 桌上平安果（新增，位置 `dining` 局部 (1.02, -0.32)｜世界 ≈ (5.20, 0.918, 2.23)）
+- 之前版本桌上只有三只空盘、饼干盘和烛台，没有可点的苹果，本轮按你描述补上：红苹果 + 果柄 + 小叶，底面坐在桌布上（不悬空、不穿桌）。
+- 热区只有 `CylinderGeometry(.062, .062, .24)`，只包住苹果与果柄；离饼干盘 2.1m、离第三只盘子 0.64m，点苹果不会误触饼干盘/书本。
+- 独立状态机：`appleStage`（0|1|2）+ `isAppleBusy` 锁，每次点击第一句就是 `if (isAppleBusy) return;`。
+- 0 → 1：原地歪头弹性晃两下（`sin(t*17.5)*exp(-3.1t)` 衰减 + `easeOutBack` 手感）+ 铃音 `sAppleRing()` + 第 1 句纸条（2.5s）。
+- 1 → 2：换成缺一块的真实缺口球（球缺 81°楔形 + 果肉色内胆），挤压回弹 `appleSq` + 脆响 `sAppleBite()` + 暖金/淡粉星屑 + 第 2 句（3s）。
+- 2 → 冷却 → 0：平安夜小彩蛋 —— 暖金+淡粉双色星屑（2s）、短和弦钟声 `sPeaceBells()`（BGM 同时 duck 到 0.25，2s 后平滑恢复）、最后一张纸条（4.2s）；纸条淡出后金光一闪，苹果复原成完整红苹果、`appleStage = 0`、解锁。整段冷却 ≈ 4.4s。
+- 纸条 `#anote` 是独立浮层，`pointer-events: none`，不挡任何点击与视角；文案固定顺序 `APPLE_LINES[0..2]`，**没有随机函数**。
+- 不动相机、不动礼盒/信箱/大门/烟花任何一个状态机：`tapApple()` 里没有任何 `focusOn` / `flyTo` / `isFinalePlaying` 调用。
+- 调试：`?at=apple` 直达桌前机位；`document.body.dataset.apple` 记录 `0/1/2` 与是否上锁（带 `*` 表示 busy）。
+
+### 2) 音频收口成单实例（AudioManager）
+- **BGM 单实例互斥**：新增 `bgmBus`（每一轮播放开一条独立总线，接在 `musicGain` 前）。`startMusic()` 先 `openBgmBus()`（内部先 `closeBgmBus()`），`stopMusic()` / 切歌会 `closeBgmBus()` 把旧总线 0.08~0.14s 淡到 0 再断开 —— 旧曲已经排程到未来的音符随之静音，不会和新曲叠在一起。之前「切歌时上一首还在响」正是因为它只清了 `setTimeout`、没清已排程的振荡器。
+- **排程入口统一**：`note()` / `melPlay()` 里原来写死 `musicGain`，改成 `bgmOut()`（= 当前轮总线），因此切歌即整轮旧音符一起哑掉。
+- **SFX 通道**：所有短音效（铃铛 `sChime`、门 `sDoor`、礼盒 `sRustle`、咬苹果 `sAppleBite`、钟声 `sPeaceBells`）都只走 `sfxGain`，单次 < 1.6s，不排程循环、不开 `setInterval`。
+- **ducking**：`duckBgm(sec)` 把 BGM 临时压到 0.25（`MUS.vol * AUDIO.duck`），结束 `setTimeout` 平滑回 1.0；音量滑块也改走 `bgmVolume()`，duck 期间拖音量不会把 BGM 顶回去。
+- **一键静音**：`stopMusic()` 同时 `clearTimeout(musicTimer)` + `musicGainTo(0)` + `closeBgmBus()`，BGM 通道上不会残留任何声音；SFX 是单次短音，不构成常驻声源。
+- 全文件没有任何 `new Audio()`、没有 `setInterval` 播音符，也没有重复注册的音频监听（音乐控件监听只在一个块里绑一次）。
