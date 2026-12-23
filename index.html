@@ -532,9 +532,11 @@ const slope = Math.hypot(W / 2, PEAK - H);
 /* 屋脊 */
 box(.5, .22, D + 1.7, M.snowCap, 0, PEAK + .12, 0, cabin);
 
-/* 台阶 */
-box(3.4, .18, 1.1, M.woodLight, 0, .09, D / 2 + .62, cabin);
-box(3.9, .18, 1.6, M.woodLight, 0, .0, D / 2 + 1.05, cabin);
+/* 门廊台阶 */
+box(4.0, .34, 2.0, M.woodLight, 0, .17, D / 2 + 1.15, cabin);
+box(3.4, .2, .9, M.woodLight, 0, .44, D / 2 + .45, cabin);
+box(.2, .5, .2, M.woodLight, -1.7, -.05, D / 2 + 2.0, cabin);
+box(.2, .5, .2, M.woodLight, 1.7, -.05, D / 2 + 2.0, cabin);
 
 /* 双开门（自动开合） */
 const doorL = new THREE.Group(), doorR = new THREE.Group();
@@ -909,8 +911,8 @@ lampPost(8.0, -4.2);
 })();
 
 /* 台阶支柱 */
-box(.18, .5, .18, M.woodLight, -1.4, -.2, D / 2 + 1.5, cabin);
-box(.18, .5, .18, M.woodLight, 1.4, -.2, D / 2 + 1.5, cabin);
+box(.2, .6, .2, M.woodLight, -1.7, .0, D / 2 + 2.4, cabin);
+box(.2, .6, .2, M.woodLight, 1.7, .0, D / 2 + 2.4, cabin);
 
 /* 秋千/雪橇？留白即可 */
 
