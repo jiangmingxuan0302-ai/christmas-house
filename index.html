@@ -1728,13 +1728,13 @@ const auroraMat = (() => {
   const disc = new THREE.Sprite(new THREE.SpriteMaterial({
     map: discTex, transparent: true, depthWrite: false, fog: false, toneMapped: false
   }));
-  disc.position.set(62, 44, -86); disc.scale.set(11, 11, 1); scene.add(disc);
+  disc.position.set(62, 44, -86); disc.scale.set(8.5, 8.5, 1); scene.add(disc);
 
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, transparent: true, depthWrite: false, fog: false, toneMapped: false,
     blending: THREE.AdditiveBlending
   }));
-  glow.position.copy(disc.position); glow.scale.set(46, 46, 1); scene.add(glow);
+  glow.position.copy(disc.position); glow.scale.set(34, 34, 1); scene.add(glow);
 }
 
 /* 雪原 */
@@ -3997,8 +3997,7 @@ function addString(pts, size) {
     const sag = Math.sin((x + 7.2) / 14.4 * Math.PI * 4) * .05;
     pts.push(new THREE.Vector3(x, .82 + sag, D / 2 + 9.55));
   }
-  addString(pts, .15);
-  // 门框灯串（左右立柱）
+  addString(pts, .085);
   const pd = [];
   for (const sx of [-1.62, 1.62]) {
     for (let y = .5; y <= 3.1; y += .26) pd.push(new THREE.Vector3(sx, y, D / 2 + .16));
@@ -4594,7 +4593,7 @@ btour.classList.remove('on');
 btour.textContent = '自动漫游';
 state.treeOn = true;
 state.tour = false;
-player.x = 0.4; player.z = D / 2 + 12.5; player.yaw = 0; player.pitch = .04;
+player.x = 0.2; player.z = D / 2 + 13.2; player.yaw = 0; player.pitch = .05;
 camera.position.set(player.x, EYE, player.z);
 camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
