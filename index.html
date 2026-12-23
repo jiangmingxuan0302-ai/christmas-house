@@ -138,6 +138,15 @@ body.touch #hintline{display:none}
   box-shadow:0 26px 60px rgba(0,0,0,.62),inset 0 0 40px rgba(186,152,102,.2);
   font-family:"Kaiti SC","KaiTi","STKaiti","Songti SC",serif;font-size:14.5px;line-height:2}
 #note.on{opacity:1;transform:translate(-50%,0) rotate(-1.4deg)}
+/* 平安果专属小纸条：纯展示层，绝不拦截点击 */
+#anote{position:fixed;left:50%;bottom:24%;z-index:46;width:min(322px,78vw);
+  transform:translate(-50%,10px) rotate(-.9deg);opacity:0;pointer-events:none;
+  padding:18px 20px 19px;border-radius:2px;color:#43301d;
+  background:linear-gradient(#fdf8ea,#f5ebd6);border:1px solid rgba(150,118,70,.22);
+  box-shadow:0 22px 52px rgba(0,0,0,.55),inset 0 0 34px rgba(186,152,102,.18);
+  font-family:"Kaiti SC","KaiTi","STKaiti","Songti SC",serif;font-size:14.2px;line-height:1.95;
+  letter-spacing:.02em;transition:opacity .45s ease,transform .45s ease}
+#anote.on{opacity:1;transform:translate(-50%,0) rotate(-.9deg)}
 #note b{display:block;font-family:-apple-system,"PingFang SC",sans-serif;font-size:10px;
   letter-spacing:.24em;color:#9a8560;margin-bottom:9px}
 #zones{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:28;
@@ -208,7 +217,7 @@ body.touch #hintline{display:none}
 </div>
 
 <div id="hud">
-  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v26</span></div>
+  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v27</span></div>
   <div id="tools">
     <button class="tool" id="btour">自动漫游</button>
     <button class="tool" id="benter">进屋</button>
@@ -238,6 +247,7 @@ body.touch #hintline{display:none}
 <div id="tip"></div>
 <div id="bubble"></div>
 <div id="note"></div>
+<div id="anote"></div>
 
 <div id="letter" aria-hidden="true">
   <div class="paper" role="dialog" aria-label="圣诞信件">
@@ -2521,6 +2531,140 @@ hot(cookieHit, '饼干 · 咬一口', 'cookie');
 let plateEmpty = false, plateEmptyT = 0;
 const COOKIE_COOL = 30; // 吃完后 30s 才允许重新摆一盘
 
+/* ---- 平安果（桌上右侧，避开饼干盘与烛台）----
+   3 段固定顺序：0 → 1（歪头晃两下）→ 2（咬一口）→ 冷却 → 复原回 0
+   独立状态机 appleStage / isAppleBusy，不碰相机、不碰其他系统 */
+const appleG = group(1.02, .918, -.32, dining);
+const appleMats = {
+  skin: std({ color: 0xb63a30, roughness: .38, metalness: .02 }),
+  skinDark: std({ color: 0x992d26, roughness: .5 }),
+  flesh: std({ color: 0xf3e2bd, roughness: .78 }),
+  stem: std({ color: 0x5d3a1e, roughness: .85 }),
+  leaf: std({ color: 0x4d6b34, roughness: .8 })
+};
+const APPLE_R = .079;
+function appleGeo(r, phiLen) {
+  const g = new THREE.SphereGeometry(r, 26, 18, 0, phiLen);
+  g.scale(1, .92, 1);
+  return g;
+}
+const appleBody = new THREE.Mesh(appleGeo(APPLE_R, 6.283), appleMats.skin);
+appleBody.castShadow = true; appleG.add(appleBody);
+/* 咬掉一块的版本：同一个球缺一个楔形，里面垫一层果肉色 */
+const BITE_PHI = 4.86;
+const appleBittenGeo = appleGeo(APPLE_R, BITE_PHI);
+const appleBiteBody = new THREE.Mesh(appleBittenGeo, appleMats.skin);
+appleBiteBody.castShadow = true; appleBiteBody.visible = false; appleG.add(appleBiteBody);
+const appleFlesh = new THREE.Mesh(appleGeo(APPLE_R * .95, BITE_PHI), appleMats.flesh);
+appleFlesh.visible = false; appleG.add(appleFlesh);
+/* 果柄 + 小叶 */
+const appleStem = cyl(.006, .0085, .055, 7, appleMats.stem, 0, APPLE_R * .9 + .022, 0, appleG);
+appleStem.rotation.z = .12;
+const appleLeaf = new THREE.Mesh(new THREE.SphereGeometry(.026, 10, 7), appleMats.leaf);
+appleLeaf.scale.set(1.5, .28, .8);
+appleLeaf.position.set(.036, APPLE_R * .9 + .045, .006);
+appleLeaf.rotation.z = -.42;
+appleLeaf.castShadow = true; appleG.add(appleLeaf);
+/* 热区：只包住苹果本体 + 果柄，半径远小于旁边盘子 */
+const appleHit = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .24, 10),
+  new THREE.MeshBasicMaterial({ visible: false }));
+appleHit.position.y = .10;
+appleG.add(appleHit);
+PICK_FIRST.push(appleHit);
+hot(appleHit, '平安果 · 点一下', 'apple');
+shadowAll(appleG);
+/* 状态机 */
+const APPLE_LINES = [
+  '偷偷挑了最红的一颗，先晃一晃听听铃铛响。',
+  '咬一口双倍好运，烦恼全清零。',
+  '最后一口吃完啦，平安夜快乐。外面雪很大，但愿你今夜好梦，往后岁岁都有人惦记。'
+];
+let appleStage = 0, isAppleBusy = false, appleWob = 0, appleWobT = 0, appleShakeDir = 1, appleSq = 0;
+let appleBusyTimer = 0, appleNoteTimer = 0;
+const anoteEl = document.getElementById('anote');
+function appleDbg() { document.body.dataset.apple = appleStage + (isAppleBusy ? '*' : ''); }
+function appleNote(text, dur) {
+  if (!anoteEl) return;
+  anoteEl.textContent = text;
+  anoteEl.classList.add('on');
+  clearTimeout(appleNoteTimer);
+  appleNoteTimer = setTimeout(() => anoteEl.classList.remove('on'), dur);
+}
+function appleBiteVisual(on) {
+  appleBody.visible = !on;
+  appleBiteBody.visible = on;
+  appleFlesh.visible = on;
+  appleG.rotation.y = on ? Math.PI + .15 : 0;   // 咬口转向桌前常用观察角度
+  appleG.scale.setScalar(1);
+  appleSq = 0;
+}
+function tapApple() {
+  if (isAppleBusy) return;
+  if (!actx) unlock();
+  const wp = new THREE.Vector3();
+  appleG.getWorldPosition(wp);
+  clearTimeout(appleBusyTimer);
+  if (appleStage === 0) {
+    /* 0 → 1：原地歪头弹性晃两下 + 铃音 + 第 1 句 */
+    isAppleBusy = true;
+    appleWob = 1; appleWobT = 0; appleShakeDir = 1;
+    sAppleRing();
+    appleNote(APPLE_LINES[0], 2500);
+    burst(wp.x, wp.y + .12, wp.z, 8, 0xffe0b0, .5, .5, .8);
+    appleBusyTimer = setTimeout(() => { appleStage = 1; isAppleBusy = false; appleDbg(); }, 2560);
+  } else if (appleStage === 1) {
+    /* 1 → 2：轻轻咬一口（缺口 + 缩放反馈 + 脆响 + 少量星屑） */
+    isAppleBusy = true;
+    appleBiteVisual(true);
+    appleSq = 1;
+    sAppleBite();
+    appleNote(APPLE_LINES[1], 3000);
+    burst(wp.x, wp.y + .10, wp.z, 14, 0xffd9a8, .7, .55, 1.0);
+    burst(wp.x, wp.y + .10, wp.z, 8, 0xffc2cf, .55, .45, .9);
+    appleBusyTimer = setTimeout(() => { appleStage = 2; isAppleBusy = false; appleDbg(); }, 3060);
+  } else {
+    /* 2 → 冷却 → 0：平安夜小彩蛋，纸条 4s 后金光一闪复原 */
+    isAppleBusy = true;
+    sPeaceBells();
+    duckBgm(2.0);
+    appleNote(APPLE_LINES[2], 4200);
+    burst(wp.x, wp.y + .12, wp.z, 26, 0xffe3b4, 1.0, .8, 2.0);
+    burst(wp.x, wp.y + .12, wp.z, 18, 0xffcedd, .9, .8, 2.0);
+    warmFlash(wp.x, wp.y + .18, wp.z, 4.5, .9);
+    appleBusyTimer = setTimeout(() => {
+      /* 金光一闪 → 复原为完整红苹果 */
+      warmFlash(wp.x, wp.y + .16, wp.z, 7.5, .55);
+      burst(wp.x, wp.y + .14, wp.z, 20, 0xfff0cd, 1.1, .9, .9);
+      appleBiteVisual(false);
+      appleWob = .8; appleWobT = 0; appleShakeDir = -1;
+      appleStage = 0;
+      isAppleBusy = false;
+      appleDbg();
+    }, 4400);
+  }
+  appleDbg();
+}
+/* 苹果微动：歪头弹性晃两下 + 咬下时的挤压回弹，全部 delta 驱动 */
+function updateApple(dt) {
+  if (appleSq > 0) {
+    appleSq = Math.max(0, appleSq - dt * 3.4);
+    appleG.scale.set(1 - .10 * appleSq, 1 - .17 * appleSq, 1 - .10 * appleSq);
+  }
+  if (appleWob > 0) {
+    appleWobT += dt;
+    const k = Math.min(1, appleWobT / .9);
+    const env = 1 - k;
+    const spring = Math.sin(appleWobT * 17.5) * Math.exp(-appleWobT * 3.1);
+    appleG.rotation.z = appleShakeDir * spring * .42 * env;
+    appleG.position.y = .918 + Math.abs(spring) * .012 * env;
+    if (k >= 1) {
+      appleG.rotation.z = 0;
+      appleG.position.y = .918;
+      appleWob = 0;
+    }
+  }
+}
+
 /* 碎屑 */
 const crumbMat = std({ color: 0xa9713a, roughness: .92 });
 FX.crumbs = [];
@@ -3116,8 +3260,9 @@ function noteAt(dest, freq, t, dur = .55, vol = .12, type = 'triangle') {
   o.start(t); o.stop(t + dur + .05);
 }
 function note(freq, t, dur = .55, vol = .12) {
-  noteAt(musicGain, freq, t, dur, vol);
-  noteAt(musicGain, freq * 2, t, dur * .7, vol * .2, 'sine');
+  const d = bgmOut();
+  noteAt(d, freq, t, dur, vol);
+  noteAt(d, freq * 2, t, dur * .7, vol * .2, 'sine');
 }
 function sweep(f0, f1, dur, vol, type = 'sine') {
   if (!actx) return;
@@ -3163,6 +3308,24 @@ const sChime = hi => {
   noteAt(sfxGain, hi ? 1568 : 784, t + .07, .6, .04, 'sine');
 };
 function chime(hi) { unlock(); sChime(hi); }
+
+/* ===== 平安果专用短音（全部走 SFX 通道，单次 < 1.5s） ===== */
+const sAppleRing = () => {          // 第 1 段：轻柔铃音
+  if (!actx) return;
+  const t = actx.currentTime;
+  noteAt(sfxGain, 880, t, .5, .05, 'sine');
+  noteAt(sfxGain, 1318.5, t + .06, .55, .035, 'sine');
+};
+const sAppleBite = () => {          // 第 2 段：极轻的一声脆响
+  noiseHit(.10, .05, 2700, 1150, 'highpass', .9);
+  sweep(420, 700, .09, .035, 'triangle');
+};
+function sPeaceBells() {            // 第 3 段：平安夜短和弦（约 1.6s，播完自动收）
+  if (!actx) return;
+  const t = actx.currentTime;
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => noteAt(sfxGain, f, t + i * .06, 1.55, .055, 'sine'));
+  noteAt(sfxGain, 392, t + .02, 1.7, .035, 'triangle');
+}
 
 function jingleBells(t0) {
   const N = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A4: 440, B4: 493.88, C4: 261.63, G4: 392 };
@@ -3232,7 +3395,7 @@ function melPlay(mel, bpm, vol) {
       const f = NF[nm];
       if (f) {
         note(f, t, d * sp * 1.6, vol);
-        noteAt(musicGain, f * .5, t, d * sp * 1.5, vol * .17, 'sine');
+        noteAt(bgmOut(), f * .5, t, d * sp * 1.5, vol * .17, 'sine');
       }
       t += d * sp;
     }
@@ -3246,16 +3409,57 @@ const TRACKS = [
   { n: 'Deck the Halls · 温柔纯音乐', f: melPlay(MEL_DECK, 96, .058) }
 ];
 const MUS = { vol: .30, playing: false, el: null };
+/* ===== AudioManager v26：BGM 单实例互斥 + SFX 短音 + ducking =====
+   - BGM 通道：每一轮播放开一条独立总线 bgmBus，切歌/停止时把旧总线淡到 0 再断开，
+     旧曲已经排程到未来的音符随之静音，不会和新曲叠在一起。
+   - SFX 通道：所有短音效都走 sfxGain，单次 < 1.5s，不排程循环。
+   - ducking：需要放稍长旋律（苹果最后一口钟声）时把 BGM 临时压到 0.25，播完平滑恢复。 */
+const AUDIO = { duck: 1, gen: 0 };
+let bgmBus = null, duckTimer = null;
+function bgmOut() { return bgmBus || musicGain; }
+function openBgmBus() {
+  if (!actx) return null;
+  closeBgmBus(.02);
+  bgmBus = actx.createGain();
+  bgmBus.gain.value = 1;
+  bgmBus.connect(musicGain);
+  AUDIO.gen++;
+  return bgmBus;
+}
+function closeBgmBus(fade = .08) {
+  if (!bgmBus || !actx) return;
+  const b = bgmBus; bgmBus = null;
+  try {
+    const t = actx.currentTime;
+    b.gain.cancelScheduledValues(t);
+    b.gain.setValueAtTime(b.gain.value, t);
+    b.gain.linearRampToValueAtTime(0, t + fade);
+  } catch (e) { /* 总线已断开时忽略 */ }
+  setTimeout(() => { try { b.disconnect(); } catch (e) { } }, fade * 1000 + 260);
+}
 function musicGainTo(v, tc) {
   if (!actx || !musicGain) return;
   musicGain.gain.cancelScheduledValues(actx.currentTime);
   musicGain.gain.setTargetAtTime(v, actx.currentTime, tc);
 }
+function bgmVolume(tc) { musicGainTo(MUS.vol * AUDIO.duck, tc); }
+/* 播长旋律时临时压低 BGM，结束平滑恢复 */
+function duckBgm(sec) {
+  if (!actx) return;
+  AUDIO.duck = .25;
+  if (state.music) bgmVolume(.08);
+  clearTimeout(duckTimer);
+  duckTimer = setTimeout(() => {
+    AUDIO.duck = 1;
+    if (state.music) bgmVolume(.45);
+  }, Math.max(200, sec * 1000));
+}
 function startMusic(soft) {
   unlock();
   if (!actx) return;
   state.music = true; MUS.playing = true;
-  musicGainTo(MUS.vol, soft ? 1.15 : .3);
+  openBgmBus();
+  bgmVolume(soft ? 1.15 : .3);
   clearTimeout(musicTimer);
   const loop = () => {
     if (!state.music) return;
@@ -3270,6 +3474,7 @@ function stopMusic() {
   clearTimeout(musicTimer); musicTimer = null;
   state.music = false; MUS.playing = false;
   musicGainTo(0, .16);
+  closeBgmBus(.14);          // 掐掉旧曲已排程的音符
   syncMusicUI();
 }
 /* 切歌：短促淡出淡入，避免爆音 */
@@ -3314,7 +3519,7 @@ function bootMusic() {
   if (mvol) mvol.oninput = e => {
     e.stopPropagation();
     MUS.vol = Math.max(0, Math.min(1, (+e.target.value) / 100));
-    if (state.music) musicGainTo(MUS.vol, .12);
+    if (state.music) bgmVolume(.12);
   };
   ['pointerdown', 'pointerup', 'click'].forEach(ev => {
     ['mplay', 'mnext', 'mprev', 'mvol', 'musicbar'].forEach(id => {
@@ -3773,6 +3978,7 @@ function doAction(act, obj) {
       break;
     }
     case 'cookie': bitePlate(); break;
+    case 'apple': tapApple(); break;
     case 'door': toggleDoor(); break;
     case 'sit': toggleSeat(obj); break;
     case 'diary':
@@ -4623,6 +4829,8 @@ function updateV21(dt, t) {
 
   /* 院子里的超大礼盒：出现弹性 / 光晕呼吸 / 盒盖弹开 */
   updateGiant(dt, t);
+  /* 平安果：歪头晃动 / 咬下挤压回弹 */
+  updateApple(dt);
   /* 室外浅雪印 */
   updateFootprints(dt);
 }
@@ -5113,6 +5321,7 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     fence: [9.5, 26.5, -.06, .06],
     moon: [0, 19.3, -.535, .2],
     plate: [3.10, 3.42, -.55, -.72],
+    apple: [3.62, 4.02, -.73, -.30],
   };
   if (ats[at]) {
     state.tour = false;
