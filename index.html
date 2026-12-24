@@ -32,6 +32,20 @@ canvas#c.pointing{cursor:pointer}
 #brand span{font-size:10px;letter-spacing:.18em;color:#a08e78;
   border:1px solid rgba(255,214,150,.28);padding:2px 6px;border-radius:3px}
 #tools{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+/* 右上角极简收纳：常驻只有「⋯」+「全屏」，其余收进抽屉 */
+#hudRight{display:flex;gap:8px;pointer-events:auto;align-items:center}
+.mini{appearance:none;border:1px solid rgba(255,226,180,.22);background:rgba(14,12,10,.55);
+  backdrop-filter:blur(10px);color:#f0e2cd;width:34px;height:34px;border-radius:999px;
+  font-size:15px;line-height:1;cursor:pointer;transition:.2s;font-family:inherit;
+  display:grid;place-items:center;padding:0}
+.mini:hover{background:rgba(255,214,150,.16);border-color:rgba(255,214,150,.5);color:#fff4e2}
+.mini.on{background:rgba(255,190,110,.9);border-color:transparent;color:#2a1a08}
+#menu{position:absolute;right:20px;top:60px;display:none;flex-direction:column;gap:6px;
+  pointer-events:auto;padding:8px;border-radius:16px;background:rgba(12,10,8,.66);
+  border:1px solid rgba(255,220,168,.18);backdrop-filter:blur(12px);
+  box-shadow:0 18px 44px rgba(0,0,0,.55)}
+#menu.on{display:flex}
+#menu .tool{width:150px;text-align:center}
 .tool{appearance:none;border:1px solid rgba(255,226,180,.22);background:rgba(14,12,10,.55);
   backdrop-filter:blur(10px);color:#f0e2cd;font-size:12px;padding:8px 13px;border-radius:999px;
   cursor:pointer;transition:.2s;letter-spacing:.04em;font-family:inherit}
@@ -122,9 +136,17 @@ body.touch #hintline{display:none}
 #fade.on{opacity:1;pointer-events:auto}
 #snowfx{position:fixed;inset:0;z-index:38;pointer-events:none;opacity:0;transition:opacity .7s}
 #snowfx.on{opacity:1}
-#counter{position:fixed;right:22px;top:66px;z-index:29;font-size:11px;letter-spacing:.12em;
-  color:#e2cea9;background:rgba(14,12,10,.42);border:1px solid rgba(255,220,168,.18);
-  padding:6px 11px;border-radius:999px;backdrop-filter:blur(6px);opacity:.9}
+/* 礼物徽章：缩小贴边（右下），不抢画面 */
+#counter{position:fixed;right:calc(14px + env(safe-area-inset-right));
+  bottom:calc(14px + env(safe-area-inset-bottom));top:auto;z-index:29;font-size:10.5px;
+  letter-spacing:.1em;color:#e2cea9;background:rgba(14,12,10,.42);
+  border:1px solid rgba(255,220,168,.18);padding:5px 9px;border-radius:999px;
+  backdrop-filter:blur(6px);opacity:.78}
+/* 电影感大结局：0.4s 柔和暗角 + 暖雾过渡，全程 pointer-events:none */
+#cine{position:fixed;inset:0;z-index:43;pointer-events:none;opacity:0;transition:opacity .38s ease;
+  background:radial-gradient(ellipse at 50% 54%,rgba(255,186,120,.10),rgba(22,13,9,.32) 58%,rgba(4,6,10,.82) 100%)}
+#cine.on{opacity:1}
+#cine.hold{opacity:.5;transition:opacity .9s ease}
 /* 集齐礼物后的只读暖色提示条：只提示一次、不挡任何点击与视角 */
 #ghint{position:fixed;left:50%;top:104px;z-index:31;transform:translate(-50%,-8px);
   max-width:min(560px,88vw);padding:9px 20px;border-radius:999px;font-size:12.5px;letter-spacing:.05em;
@@ -187,22 +209,40 @@ body.touch #hintline{display:none}
 .splat{position:fixed;z-index:37;pointer-events:none;border-radius:50%;
   background:radial-gradient(circle at 42% 38%,rgba(255,255,255,.96) 0 26%,rgba(238,246,255,.82) 46%,rgba(214,231,250,.4) 68%,rgba(200,220,245,0) 100%);
   filter:blur(.4px);transition:opacity 1.5s ease,transform 1.5s ease}
-/* 极简音量/切歌条 */
-#musicbar{position:fixed;left:20px;bottom:20px;z-index:34;display:flex;align-items:center;gap:6px;
-  padding:6px 10px 6px 7px;border-radius:999px;background:rgba(14,12,10,.44);
-  border:1px solid rgba(255,220,168,.16);backdrop-filter:blur(8px);
-  opacity:0;transform:translateY(8px);transition:opacity .8s,transform .8s;pointer-events:none}
-#musicbar.in{opacity:1;transform:none;pointer-events:auto}
+/* 极简音乐胶囊（右上角常驻）：默认折叠成「♪」，点开才显示切歌 / 曲目 / 音量 */
+#musicbar{position:relative;z-index:34;display:flex;align-items:center;gap:4px;
+  padding:2px;border-radius:999px;background:rgba(14,12,10,.44);
+  border:1px solid rgba(255,220,168,.16);backdrop-filter:blur(8px);pointer-events:auto}
+#musicbar .mwrap{display:none;align-items:center;gap:6px;padding-right:6px}
+#musicbar.open .mwrap{display:flex}
 #musicbar button{appearance:none;background:none;border:0;color:#f0dcb8;font-size:12px;
-  cursor:pointer;padding:3px 4px;line-height:1;opacity:.85}
+  cursor:pointer;padding:4px 5px;line-height:1;opacity:.85}
 #musicbar button:hover{opacity:1;color:#fff3d8}
+#mfold{width:28px;height:28px;border-radius:999px;display:grid;place-items:center;font-size:14px;
+  background:rgba(255,214,150,.10);opacity:.9}
+#musicbar.open #mfold{background:rgba(255,190,110,.86);color:#2a1a08}
 #musicbar .ttl{font-size:10px;letter-spacing:.1em;color:#cbb490;max-width:120px;overflow:hidden;
   white-space:nowrap;text-overflow:ellipsis}
-#musicbar input[type=range]{width:64px;height:3px;appearance:none;background:rgba(255,224,180,.28);
+#musicbar input[type=range]{width:60px;height:3px;appearance:none;background:rgba(255,224,180,.28);
   border-radius:99px;outline:none}
 #musicbar input[type=range]::-webkit-slider-thumb{appearance:none;width:9px;height:9px;border-radius:50%;
   background:#f4d9a8;border:0}
-@media(max-width:1024px){#counter{top:auto;bottom:86px;right:16px}#musicbar{bottom:78px;left:16px}}
+/* 手机端：全部贴 safe-area，热区不溢出、大结局画面完整可见 */
+@media(max-width:1024px),(max-height:560px){
+  #hud{padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left))}
+  #brand b{font-size:10.5px;letter-spacing:.2em}
+  #brand span{font-size:9px}
+  .mini{width:32px;height:32px;font-size:14px}
+  #menu{right:calc(12px + env(safe-area-inset-right));top:calc(52px + env(safe-area-inset-top))}
+  #musicbar input[type=range]{width:48px}
+  #musicbar .ttl{max-width:76px;font-size:9px}
+  #counter{right:calc(10px + env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom))}
+  #bubble{bottom:calc(104px + env(safe-area-inset-bottom))}
+  #bback{bottom:calc(64px + env(safe-area-inset-bottom))}
+  #sitmsg{bottom:calc(104px + env(safe-area-inset-bottom))}
+  #anote{top:calc(60px + env(safe-area-inset-top))}
+}
+@media(max-width:560px){#musicbar.open .ttl{display:none}}
 </style>
 </head>
 <body>
@@ -217,26 +257,33 @@ body.touch #hintline{display:none}
 </div>
 
 <div id="hud">
-  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v29</span></div>
-  <div id="tools">
+  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v30</span></div>
+  <div id="hudRight">
+    <div id="musicbar">
+      <button id="mfold" title="音乐">♪</button>
+      <div class="mwrap">
+        <button id="mprev" title="上一首">⏮</button>
+        <button id="mplay" title="播放 / 暂停">▶</button>
+        <button id="mnext" title="下一首">⏭</button>
+        <span class="ttl" id="mtrack">Silent Night</span>
+        <input id="mvol" type="range" min="0" max="100" value="30" title="音量">
+      </div>
+    </div>
+    <button class="mini" id="bmenu" title="菜单" aria-label="菜单" aria-expanded="false">⋯</button>
+    <button class="mini" id="bfull" title="全屏" aria-label="全屏">⛶</button>
+  </div>
+  <div id="menu" aria-hidden="true">
     <button class="tool" id="btour">自动漫游</button>
     <button class="tool" id="benter">进屋</button>
     <button class="tool" id="bletter">读信</button>
     <button class="tool" id="bmood">氛围 · 温馨</button>
-    <button class="tool" id="bmusic">♪ 音乐</button>
     <button class="tool" id="bfinale">点亮全屋</button>
-    <button class="tool" id="bfull">全屏</button>
+    <button class="tool" id="breset">回安全点</button>
   </div>
 </div>
 <div id="counter">礼物 0 / 0</div>
 <div id="ghint">满屋子的暖意都漫出去了，院子里正等着你拆开最后一份惊喜</div>
-<div id="musicbar">
-  <button id="mprev" title="上一首">⏮</button>
-  <button id="mplay" title="播放 / 暂停">▶</button>
-  <button id="mnext" title="下一首">⏭</button>
-  <span class="ttl" id="mtrack">Silent Night</span>
-  <input id="mvol" type="range" min="0" max="100" value="30" title="音量">
-</div>
+<div id="cine"></div>
 <div id="fade"></div>
 <div id="snowfx"></div>
 <div id="sitmsg"><b>已坐下</b> · W/A/S/D 走动 · Esc 起身<button id="bstand">站起来</button></div>
@@ -286,13 +333,40 @@ if (!THREE) {
   throw lastErr;
 }
 
+/* ---------------- 渲染质量分级（桌面 / 手机） ----------------
+   只按设备能力调参数，不改任何状态机与玩法 */
+const PERF = (() => {
+  const ua = navigator.userAgent || '';
+  const coarse = matchMedia('(hover:none)').matches || navigator.maxTouchPoints > 1;
+  const narrow = Math.min(innerWidth, innerHeight) < 820 || innerWidth < 900;
+  let mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MiuiBrowser|MicroMessenger/i.test(ua) || (coarse && narrow);
+  const qp = new URLSearchParams(location.search).get('perf');   // 自检钩子：?perf=mobile / ?perf=desktop
+  if (qp === 'mobile') mobile = true; else if (qp === 'desktop') mobile = false;
+  const lowEnd = mobile && (Math.min(innerWidth, innerHeight) < 420 || (navigator.hardwareConcurrency || 4) <= 4);
+  return {
+    mobile,
+    dprCap: mobile ? (lowEnd ? 1.25 : 1.4) : 2,   // 手机 1.25~1.4，桌面 2
+    shadows: true,
+    shadowMapSize: mobile ? 1024 : 2048,          // 阴影贴图 2048 → 1024(手机)
+    spotShadow: mobile ? 512 : 1536,
+    snowN: mobile ? 1400 : 3200,                 // 飘雪 3200 → 1400
+    footN: mobile ? 14 : 26,                     // 雪地脚印 26 → 14
+    emberN: mobile ? 8 : 14,                     // 壁炉余烬 14 → 8
+    partScale: mobile ? .55 : 1,                 // 所有 burst 粒子数 ×.55
+    sparkScale: mobile ? 0 : 1                   // 手机端烟花不带 sprite 火星（只留 Points 粒子）
+  };
+})();
+const DECOR_LIGHTS = [];   // 装饰性真实光源：手机端整组关掉，靠自发光 + 光晕冒充
+document.body.dataset.perf = (PERF.mobile ? 'mobile' : 'desktop') + '|dpr' + PERF.dprCap +
+  '|shadow' + PERF.shadowMapSize + '|snow' + PERF.snowN + '|part' + PERF.partScale;
+
 /* ---------------- renderer / scene ---------------- */
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !PERF.mobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, PERF.dprCap));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = PERF.shadows;
+renderer.shadowMap.type = PERF.mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -722,7 +796,7 @@ scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xa9c6ff, 1.15);
 moon.position.set(16, 24, 14);
 moon.castShadow = true;
-moon.shadow.mapSize.set(2048, 2048);
+moon.shadow.mapSize.set(PERF.shadowMapSize, PERF.shadowMapSize);
 moon.shadow.camera.left = -26; moon.shadow.camera.right = 26;
 moon.shadow.camera.top = 26; moon.shadow.camera.bottom = -26;
 moon.shadow.camera.far = 90;
@@ -734,8 +808,8 @@ scene.add(moon);
 const chandLight = new THREE.SpotLight(0xffd9a8, 260, 30, 1.2, 0.8, 1.5);
 chandLight.position.set(0, 4.05, 0.2);
 chandLight.target.position.set(0, 0, 0.2);
-chandLight.castShadow = true;
-chandLight.shadow.mapSize.set(1536, 1536);
+chandLight.castShadow = !PERF.mobile;
+chandLight.shadow.mapSize.set(PERF.spotShadow, PERF.spotShadow);
 chandLight.shadow.bias = -0.0006;
 chandLight.shadow.normalBias = 0.02;
 scene.add(chandLight, chandLight.target);
@@ -1040,7 +1114,7 @@ const porchLampRoot = group(1.66, 3.02, D / 2 + .02);
   lampG.add(core);
   const pl = new THREE.PointLight(0xffbe82, 2.7, 6.5, 2);
   pl.position.set(0, 0, .06);
-  lampG.add(pl);
+  lampG.add(pl); DECOR_LIGHTS.push(pl);
   porchLampRoot.userData.light = pl;
   porchLampRoot.userData.glass = glass;
 }
@@ -1189,7 +1263,7 @@ const flames = [], fireSparks = [];
     fireG.add(s);
   }
   // 火星
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < PERF.emberN; i++) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(.014, 5, 4),
       new THREE.MeshBasicMaterial({ color: 0xffb050 }));
     s.position.set(.38 + rnd(-.06, .06), rnd(.3, .85), rnd(-.7, .7));
@@ -1358,7 +1432,7 @@ deskG.rotation.y = Math.PI / 2;
   shade.position.y = .45; shade.rotation.x = Math.PI; lampG.add(shade);
   const bulb = new THREE.PointLight(0xffc078, 9, 5.5, 2);
   bulb.position.y = .42; lampG.add(bulb);
-  lampG.userData.light = bulb;
+  lampG.userData.light = bulb; DECOR_LIGHTS.push(bulb);
   lampG.userData.shade = shade;
   deskG.add(lampG);
   deskG.userData.lamp = lampG;
@@ -1409,7 +1483,7 @@ const letterEnv = group(.12, .86, .12, deskG);
   // 微光
   const gl = new THREE.PointLight(0xffe0a0, 1.6, 1.6, 2);
   gl.position.set(0, .18, 0); letterEnv.add(gl);
-  letterEnv.userData.glow = gl;
+  letterEnv.userData.glow = gl; DECOR_LIGHTS.push(gl);
 }
 letterEnv.rotation.y = -.28;
 hot(letterEnv, '拆开这封信', 'letter');
@@ -1647,11 +1721,11 @@ const ornList = [];
   star.position.set(0, TREE_H + .32, 0);
   treeG.add(star);
   const starLight = new THREE.PointLight(0xffcf7a, 6, 4, 2);
-  starLight.position.set(0, TREE_H + .3, 0); treeG.add(starLight);
+  starLight.position.set(0, TREE_H + .3, 0); treeG.add(starLight); DECOR_LIGHTS.push(starLight);
   treeG.userData.star = star;
   treeG.userData.starLight = starLight;
   const tl = new THREE.PointLight(0xffc888, 10, 7, 2);
-  tl.position.set(0, 1.9, .6); treeG.add(tl);
+  tl.position.set(0, 1.9, .6); treeG.add(tl); DECOR_LIGHTS.push(tl);
 }
 shadowAll(treeG);
 addCol(5.15, -4.25, 3.3, 3.3);
@@ -2071,7 +2145,7 @@ const OUT_LIGHTS = [];
 }
 
 /* 落雪 */
-const SNOW_N = 3200;
+const SNOW_N = PERF.snowN;
 const snowGeo = new THREE.BufferGeometry();
 {
   const pos = new Float32Array(SNOW_N * 3), vel = new Float32Array(SNOW_N * 2);
@@ -2371,7 +2445,7 @@ const floorLampG = group(-1.55, 0, 3.15);
   sh.position.y = 1.62; floorLampG.add(sh);
   const li = new THREE.PointLight(0xffc280, 6.5, 5.5, 2);
   li.position.y = 1.52; floorLampG.add(li);
-  floorLampG.userData.light = li;
+  floorLampG.userData.light = li; DECOR_LIGHTS.push(li);
   floorLampG.userData.shade = sh;
 }
 shadowAll(floorLampG);
@@ -3641,7 +3715,7 @@ function bootMusic() {
     if (state.music) bgmVolume(.12);
   };
   ['pointerdown', 'pointerup', 'click'].forEach(ev => {
-    ['mplay', 'mnext', 'mprev', 'mvol', 'musicbar'].forEach(id => {
+    ['mfold', 'mplay', 'mnext', 'mprev', 'mvol', 'musicbar'].forEach(id => {
       const el = $(id); if (el) el.addEventListener(ev, e => e.stopPropagation());
     });
   });
@@ -3669,6 +3743,8 @@ let pHead = 0;
 const _c = new THREE.Color();
 function burst(x, y, z, n, color, spd = 1.6, up = 1.2, life = 1.3) {
   _c.set(color);
+  // 手机端粒子数自动减半（环形缓冲，永不新增 mesh）
+  n = Math.max(6, Math.round(n * PERF.partScale));
   for (let k = 0; k < n; k++) {
     const i = pHead = (pHead + 1) % PART_N;
     const i3 = i * 3;
@@ -4252,7 +4328,28 @@ document.querySelectorAll('#zones button').forEach(b => {
 });
 
 /* ============ 顶部按钮 ============ */
-const btour = $('btour'), benter = $('benter'), bmusic = $('bmusic'), bfull = $('bfull'), bmood = $('bmood');
+const btour = $('btour'), benter = $('benter'), bmusic = $('mfold'), bfull = $('bfull'), bmood = $('bmood');
+const bmenu = $('bmenu'), menuEl = $('menu'), musicbarEl = $('musicbar');
+function menuClose() {
+  menuEl.classList.remove('on');
+  bmenu.classList.remove('on');
+  bmenu.setAttribute('aria-expanded', 'false');
+  menuEl.setAttribute('aria-hidden', 'true');
+}
+function menuToggle() {
+  const on = !menuEl.classList.contains('on');
+  menuEl.classList.toggle('on', on);
+  bmenu.classList.toggle('on', on);
+  bmenu.setAttribute('aria-expanded', on ? 'true' : 'false');
+  menuEl.setAttribute('aria-hidden', on ? 'false' : 'true');
+}
+if (bmenu) bmenu.addEventListener('click', e => { e.stopPropagation(); menuToggle(); });
+if (menuEl) menuEl.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => setTimeout(menuClose, 0)));
+document.addEventListener('pointerdown', e => {
+  if (!menuEl || !menuEl.classList.contains('on')) return;
+  if (menuEl.contains(e.target) || e.target === bmenu) return;
+  menuClose();
+}, true);
 function hiddenCard() { const c = $('card'); if (c) c.classList.add('hide'); }
 btour.addEventListener('click', () => {
   unlock();
@@ -4277,10 +4374,12 @@ benter.addEventListener('click', () => {
 });
 bmusic.addEventListener('click', () => {
   unlock();
-  state.music = !state.music;
-  bmusic.classList.toggle('on', state.music);
-  if (state.music) startMusic(false); else stopMusic();
-  $('musicbar').classList.add('in');
+  // 紧凑胶囊：点 ♪ 先展开（顺手开声），再点一次收起；播放/暂停在展开后的 ▶ 上
+  const open = !musicbarEl.classList.contains('open');
+  musicbarEl.classList.add('in');
+  musicbarEl.classList.toggle('open', open);
+  bmusic.classList.toggle('on', open);
+  if (open && !state.music) { state.music = true; startMusic(false); }
   syncMusicUI();
 });
 bmood.addEventListener('click', () => {
@@ -4991,12 +5090,47 @@ function exitZoom() {
 /* ---------- 9. 终极大彩蛋：全屋彩灯 + 烟花 + 圣诞快乐 ---------- */
 const finaleEl = $('finale');
 let isFinalePlaying = false, finaleTimer = null;
+/* 压轴字幕：用 JS 逐帧驱动淡入（不依赖 CSS transition，任何环境都稳定可见） */
+const FTXT = { on: false, t0: 0 };
 function buildFinaleText() {
   const zh = finaleEl.querySelector('.zh');
   if (zh.dataset.ready) return;
-  zh.innerHTML = '圣诞快乐'.split('').map((c, i) =>
-    `<span style="transition-delay:${(.1 + i * .13).toFixed(2)}s">${c}</span>`).join('');
+  zh.innerHTML = '圣诞快乐'.split('').map(c =>
+    `<span>${c}</span>`).join('');
   zh.dataset.ready = '1';
+}
+function showFinaleText() {
+  try {
+    buildFinaleText();
+    const spans = finaleEl.querySelectorAll('.zh span');
+    spans.forEach(s => { s.style.transition = 'none'; });
+    finaleEl.style.transition = 'none';
+    finaleEl.classList.add('on');
+    finaleEl.style.opacity = '0';
+    FTXT.on = true; FTXT.t0 = performance.now();
+    document.body.dataset.txt = 'on';
+  } catch (e) { console.warn('[finale text]', e); }
+}
+function hideFinaleText() {
+  FTXT.on = false;
+  finaleEl.style.transition = 'opacity .85s ease';
+  finaleEl.style.opacity = '0';
+  finaleEl.classList.remove('on');
+  document.body.dataset.txt = 'off';
+}
+function updateFinaleText() {
+  if (!FTXT.on) return;
+  // 用真实时间戳推进，掉帧 / 低帧率下淡入节奏不变
+  const t = (performance.now() - FTXT.t0) / 1000;
+  finaleEl.style.opacity = String(Math.min(1, t / .8).toFixed(3));
+  const spans = finaleEl.querySelectorAll('.zh span');
+  for (let i = 0; i < spans.length; i++) {
+    const k = Math.max(0, Math.min(1, (t - .1 - i * .13) / .7));
+    spans[i].style.opacity = k.toFixed(3);
+    spans[i].style.transform = 'translateY(' + (16 * (1 - k)).toFixed(1) + 'px)';
+  }
+  const en = finaleEl.querySelector('.en');
+  if (en) en.style.opacity = String(Math.max(0, Math.min(1, (t - .55) / .8)).toFixed(3));
 }
 
 /* 烟花：闪光 + 三簇粒子 + 拖尾火星 */
@@ -5039,7 +5173,10 @@ function fireworkAt(x, y, z, color, scale = 1) {
   document.body.dataset.fw = FW_FLASH.length + '/' + FW_SPARKS.length;
   burst(x, y, z, Math.round(70 * scale), color, 3.0, .35, 1.9);
   burst(x, y, z, Math.round(38 * scale), 0xfff4d8, 1.9, .2, 1.5);
-  for (let i = 0; i < Math.round(34 * scale); i++) {
+  // 金色垂柳余烬：径向慢、寿命长，被重力拉成下垂的丝（纯 Points，零新增 mesh）
+  burst(x, y, z, Math.round(34 * scale), 0xffcf8a, 1.0, -.35, 3.1);
+  const spN = Math.round(34 * scale * PERF.sparkScale);
+  for (let i = 0; i < spN; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: FIRE_TEX, color, transparent: true, opacity: .95,
       blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
@@ -5067,11 +5204,50 @@ function fireworkAt(x, y, z, color, scale = 1) {
   burst(sx, sy, sz, Math.round(26 * scale), 0xffe9c2, 1.4, .3, 1.3);
   sPop();
 }
-/* 统一的收尾：无论正常演完还是中途异常，都一定解锁，玩家随时能自由走动转视角 */
+/* 统一的收尾：无论正常演完还是中途异常，都一定解锁 + 复位镜头，玩家随时能自由走动转视角 */
 function endFinale() {
   clearTimeout(finaleTimer); finaleTimer = null;
-  finaleEl.classList.remove('on');
+  hideFinaleText();
+  cineOut();
   isFinalePlaying = false;
+}
+/* ---------- 电影感大结局：0.4s 暗角/暖雾过渡 → 超广角全景机位 ---------- */
+const CINE = { on: false, saved: null, look: new THREE.Vector3(0, 7.6, -2), base: new THREE.Vector3() };
+const cineEl = $('cine');
+function cineAspectBoost() {
+  // 竖屏/窄屏补偿：宽高比越小，机位越远、fov 越大，保证整座木屋 + 雪地 + 夜空完整入镜
+  const asp = innerWidth / Math.max(1, innerHeight);
+  return asp < 1.3 ? Math.min(2.25, Math.pow(1.3 / asp, .95)) : 1;
+}
+function cineIn() {
+  if (CINE.on || CINE.saved) return;
+  CINE.saved = {
+    x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch,
+    y: camera.position.y, fov: camera.fov
+  };
+  cineEl.classList.add('on');                   // 0.4s 柔和暗角 + 暖雾盖过切镜
+  setTimeout(() => {
+    if (!isFinalePlaying) { cineOut(); return; }
+    const b = cineAspectBoost();
+    const fov = Math.min(70, 60 + (b - 1) * 4);
+    const dist = 18 * b, hgt = 5.2 + (b - 1) * 1.9;
+    camera.fov = fov; camera.updateProjectionMatrix();
+    camera.position.set(0, hgt, dist);
+    CINE.base.copy(camera.position);
+    camera.lookAt(CINE.look);
+    CINE.on = true;
+    cineEl.classList.add('hold');               // 留一层很轻的暗角，做电影感
+  }, 400);
+}
+function cineOut() {
+  cineEl.classList.remove('on', 'hold');
+  if (!CINE.on && !CINE.saved) return;
+  const s = CINE.saved;
+  CINE.on = false; CINE.saved = null;
+  camera.fov = s ? s.fov : 66; camera.updateProjectionMatrix();
+  if (s) { player.x = s.x; player.z = s.z; player.yaw = s.yaw; player.pitch = s.pitch; }
+  camera.position.set(player.x, state.seat ? 1.16 : EYE, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 }
 function runFinale() {
   if (isFinalePlaying) { bubble('烟花还在放 —— 等它放完再看。', 1800); return; }
@@ -5079,39 +5255,37 @@ function runFinale() {
   try {
     buildFinaleText();
     LIT.mode = 0; LIT.t = 0;                 // 彩灯先拉回常亮，再用 boost 提亮
-    // 不动相机、不锁视角：玩家就站在院子里，抬头即可看到屋顶与夜空
-    // 18 波错落（本轮再 +5 波）：炸点全部在屋顶脊线（PEAK = 8.6）之上，横跨 x -36~30、z -10~-34 的院子后方、左右两侧与更远的夜空
+    cineIn();                                // 拉远到超广角全景（结束后自动回原位）
+    // 12 波错落，总时长 15s：炸点全部高于屋脊（PEAK = 8.6），并按全景机位取景压缩到画面内
     const sky = [
-      [-15, 19.2, -14, 0xffd08a, 1.15, 0],
-      [8, 21.0, -20, 0xff9b6a, 1.12, 260],
-      [20, 18.6, -12, 0x9fe8ff, 1.08, 500],
-      [-24, 20.0, -12, 0xffe6b0, 1.10, 740],
-      [-5, 23.6, -22, 0xff8fb0, 1.28, 980],
-      [16, 22.4, -25, 0xa8ffd0, 1.18, 1220],
-      [-27, 19.0, -19, 0xffc06a, 1.08, 1460],
-      [1, 25.8, -26, 0xfff0c0, 1.38, 1700],
-      [-30, 22.8, -25, 0x9fd8ff, 1.22, 1940],
-      [25, 20.6, -18, 0xffcf9a, 1.14, 2180],
-      [9, 27.2, -29, 0xffa8c8, 1.30, 2420],
-      [-17, 24.6, -27, 0xb6ffe0, 1.20, 2600],
-      [-2, 26.4, -17, 0xffe2b4, 1.42, 2840],
-      /* —— 本轮新增 5 波：范围推到 x -36~30、z -10~-34，高度 18.5~28.6 混排 —— */
-      [-34, 21.4, -31, 0xffb27a, 1.24, 3060],
-      [30, 23.0, -30, 0xa6e6ff, 1.26, 3260],
-      [-21, 28.2, -34, 0xfff2cc, 1.36, 3460],
-      [13, 19.4, -10, 0xff9ec2, 1.16, 3660],
-      [-8, 26.6, -33, 0xc8ffe6, 1.32, 3860]
+      [0, 20.5, -16, 0xffd08a, 1.75, 0],
+      [11, 17.6, -11, 0xff9b6a, 1.55, 900],
+      [-12, 19.2, -14, 0x9fe8ff, 1.60, 1800],
+      [14, 21.4, -20, 0xffe6b0, 1.65, 2600],
+      [-3, 24.2, -18, 0xff8fb0, 1.85, 3400],
+      [7, 22.0, -23, 0xa8ffd0, 1.70, 4300],
+      [-15, 18.0, -9, 0xffc06a, 1.55, 5200],
+      [2, 26.2, -21, 0xfff0c0, 1.95, 6100],
+      [-9, 19.6, -22, 0x9fd8ff, 1.65, 7100],
+      [13, 23.4, -17, 0xffcf9a, 1.70, 8200],
+      [-6, 25.0, -23, 0xffa8c8, 1.80, 9400],
+      [5, 17.4, -7, 0xffe2b4, 1.55, 10600]
     ];
     sky.forEach(s => setTimeout(() => {
+      if (!isFinalePlaying) return;
       fireworkAt(s[0], s[1], s[2], s[3], s[4]);
     }, s[5] + 480));
     // 升空拖尾先飞，约 0.48s 到炸点再炸开
     sky.forEach(s => fireworkRise(s[0], s[1], s[2], s[3], s[4], s[5] / 1000));
-    finaleEl.classList.add('on');
     if (typeof sChime === 'function') sChime(true);
-    bubble('全屋的灯都亮起来了 —— 抬头看看夜空，圣诞快乐。', 7600);
+    bubble('全屋的灯都亮起来了 —— 抬头看看夜空，圣诞快乐。', 7000);
+    // 压轴字幕：只在最后 3.6s、全景定格时才淡入
     clearTimeout(finaleTimer);
-    finaleTimer = setTimeout(endFinale, 11200);
+    finaleTimer = setTimeout(() => {
+      if (!isFinalePlaying) return;
+      showFinaleText();
+      finaleTimer = setTimeout(endFinale, 3600);
+    }, 11400);
   } catch (err) {
     // 任何异常都不留死锁
     console.warn('[finale]', err);
@@ -5121,7 +5295,7 @@ function runFinale() {
 $('bfinale').addEventListener('click', () => { unlock(); runFinale(); });
 
 /* ---------- 10. 室外浅雪印（走动时脚下留痕，池子上限自动回收） ---------- */
-const FOOT_N = 26;
+const FOOT_N = PERF.footN;
 const FOOT_TEX = (() => {
   const [c, x] = cv(64, 80);
   // 鞋印：前掌 + 后跟两块浅浅的压痕，偏冷灰蓝，压在白雪上才看得出来
@@ -5177,6 +5351,42 @@ function updateFootprints(dt) {
 }
 
 /* ============ 循环 ============ */
+/* ---------- 防卡死复位：一键 / 自动回到安全站立点（独立函数，不动其他系统状态机） ---------- */
+let stuckT = 0;
+const lastPos = { x: player.x, z: player.z };
+function safeSpot() {
+  return insideHouse()
+    ? { x: 0, z: D / 2 - 1.5, yaw: 0, pitch: -.02 }      // 室内玄关（面朝屋里）
+    : { x: .2, z: D / 2 + 3.4, yaw: 0, pitch: .04 };      // 室外门前小路（面朝木屋）
+}
+function resetToSafeSpot(silent) {
+  try {
+    clearTimeout(finaleTimer); finaleTimer = null;
+    isFinalePlaying = false;
+    cineOut();
+    finaleEl.classList.remove('on');
+    fly = null;
+    if (state.tour) { state.tour = false; state.t = 0; }
+    if (btour) { btour.classList.remove('on'); btour.textContent = '自动漫游'; }
+    if (zoomKind) { try { exitZoom(); } catch (e) { } }
+    if (state.seat) standUp(true);
+    state.shake = 0; stuckT = 0;
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    const p = safeSpot();
+    player.x = p.x; player.z = p.z; player.yaw = p.yaw; player.pitch = p.pitch;
+    camera.position.set(player.x, EYE, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+    lastPos.x = player.x; lastPos.z = player.z;
+    document.body.dataset.safe = p.x + ',' + p.z;
+    if (!silent) bubble('已经带你回到安全点，视角也解开了。', 2400);
+  } catch (err) { console.warn('[reset]', err); }
+}
+window.resetToSafeSpot = () => resetToSafeSpot(false);
+{
+  const b = $('breset');
+  if (b) b.addEventListener('click', () => { unlock(); resetToSafeSpot(false); });
+}
+
 const clock = new THREE.Clock();
 const startT = performance.now();
 let frameNo = 0;
@@ -5186,9 +5396,14 @@ function animate() {
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
   if (state.cool > 0) state.cool -= dt;
+  updateFinaleText();
 
   /* 镜头 */
-  if (fly) {
+  if (CINE.on) {
+    /* 电影感大结局：全景机位定格，只做极慢的呼吸推拉（不切视角、不锁玩家数据） */
+    camera.position.set(CINE.base.x + Math.sin(t * .16) * .9, CINE.base.y + Math.sin(t * .11) * .18, CINE.base.z);
+    camera.lookAt(CINE.look);
+  } else if (fly) {
     fly.t += dt / fly.dur;
     const k = easeIO(Math.min(1, fly.t));
     camera.position.lerpVectors(fly.s, fly.e, k);
@@ -5228,6 +5443,15 @@ function animate() {
     camera.position.set(player.x, state.seat ? 1.16 : EYE, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     if (state.seat) camera.position.y += Math.sin(t * 1.15) * .003;
+    /* 防卡死：持续有移动输入却位移≈0 超过 2.6s，自动带回安全点 */
+    if (f || s) {
+      const mv = Math.hypot(player.x - lastPos.x, player.z - lastPos.z);
+      if (mv < .012) stuckT += dt; else stuckT = 0;
+      lastPos.x = player.x; lastPos.z = player.z;
+      if (stuckT > 2.6) resetToSafeSpot(true);
+    } else {
+      stuckT = 0; lastPos.x = player.x; lastPos.z = player.z;
+    }
   }
   /* 镜头震动 */
   if (state.shake > 0) {
@@ -5539,7 +5763,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, PERF.dprCap));
 });
 window.__dbg = () => ({
   x: +player.x.toFixed(2), z: +player.z.toFixed(2),
