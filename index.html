@@ -217,7 +217,7 @@ body.touch #hintline{display:none}
 </div>
 
 <div id="hud">
-  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v27</span></div>
+  <div id="brand"><b>CHRISTMAS CABIN</b><span id="ver">v29</span></div>
   <div id="tools">
     <button class="tool" id="btour">自动漫游</button>
     <button class="tool" id="benter">进屋</button>
@@ -935,9 +935,10 @@ windowUnit(-W / 2 + WALL + 0.01, 2.05, -3.0, 2.75, 1.76, Math.PI / 2);
 windowUnit(W / 2 - WALL - 0.01, 2.05, -3.2, 2.75, 1.76, -Math.PI / 2);
 windowUnit(W / 2 - WALL - 0.01, 2.05, 3.0, 2.75, 1.76, -Math.PI / 2);
 
-/* 门（双开 + 门框 + 花环） */
-const doorPivotL = group(-DOOR_W / 2 + 0.02, 0, D / 2 - WALL - 0.06);
-const doorPivotR = group(DOOR_W / 2 - 0.02, 0, D / 2 - WALL - 0.06);
+/* 门（双开 + 门框 + 花环）
+   门枢抬到 y=.03：门扇底边离地 3cm，向内开时整片扫过室内地板也不会和地面 z-fighting */
+const doorPivotL = group(-DOOR_W / 2 + 0.02, .03, D / 2 - WALL - 0.06);
+const doorPivotR = group(DOOR_W / 2 - 0.02, .03, D / 2 - WALL - 0.06);
 function doorLeaf(pivot, dir) {
   const w = DOOR_W / 2 - 0.02;
   const leaf = box(w, DOOR_H, 0.09, M.woodLight, -dir * w / 2, DOOR_H / 2, 0, pivot, false, false);
@@ -957,10 +958,10 @@ doorLeaf(doorPivotL, -1);   // 门扇从门轴往门洞中间伸，关闭时才�
 doorLeaf(doorPivotR, 1);
 
 /* ---- 大门：独立门枢状态机（isDoorOpen / 0° ↔ ~88°，点击开关，不再自动感应） ---- */
-const DOOR = { open: true, k: 1, target: 1, swing: 0 };
-let isDoorOpen = true;
+const DOOR = { open: false, k: 0, target: 0, swing: 0 };
+let isDoorOpen = false;
 /* 门洞碰撞体：关门时阻挡、开门时放行（off 由门状态机切换） */
-const doorCol = { x0: -DOOR_W / 2 - .04, x1: DOOR_W / 2 + .04, z0: D / 2 - WALL - .1, z1: D / 2 + .02, off: true };
+const doorCol = { x0: -DOOR_W / 2 - .04, x1: DOOR_W / 2 + .04, z0: D / 2 - WALL - .1, z1: D / 2 + .02, off: false };
 colliders.push(doorCol);
 function setDoor(open, silent) {
   isDoorOpen = !!open;
@@ -978,7 +979,7 @@ function toggleDoor() {
     : '门合上了 —— 雪被挡在门外。', 2200);
   chime(false);
 }
-setDoor(true, true);      // 初始：门开着（进屋不用先点门），点击门扇即合上
+setDoor(false, true);     // 初始：门是关着的（从院子里点门扇即可推开进屋）
 
 /* 门框 */
 box(DOOR_W + .5, .22, .4, M.beam, 0, DOOR_H + .1, D / 2 - .12);
@@ -1011,7 +1012,8 @@ shadowAll(wreath);
 
 /* 门廊 */
 box(4.2, .3, 2.2, M.woodLight, 0, .15, D / 2 + 1.2);
-box(3.6, .22, 1.0, M.woodLight, 0, .42, D / 2 + .45);
+/* 门槛：平贴门廊台面（y .30~.34）的一根压条，只做视觉收边，不在门扇扫掠范围内、不与平台悬空 */
+box(3.2, .04, .26, M.wood, 0, .32, D / 2 + .53);
 box(.22, 1.0, .22, M.woodLight, -1.85, -.1, D / 2 + 2.1);
 box(.22, 1.0, .22, M.woodLight, 1.85, -.1, D / 2 + 2.1);
 box(4.4, .1, 2.3, M.snow, 0, .02, D / 2 + 2.4);
@@ -2170,8 +2172,10 @@ const cocoaG = group(-3.85, 0, -.42);
   cyl(.105, .11, .012, 20, std({ color: 0xece2cd, roughness: .42 }), -.16, TY + .006, .04, cocoaG);
   const mugM = std({ color: 0xf3e9d8, roughness: .32 });
   cyl(.075, .066, .125, 16, mugM, -.16, TY + .012 + .0625, .04, cocoaG);
-  const hd = new THREE.Mesh(new THREE.TorusGeometry(.055, .016, 6, 12), mugM);
-  hd.position.set(-.085, TY + .075, .04); hd.rotation.y = Math.PI / 2; cocoaG.add(hd);
+  /* 杯柄：立在杯身朝房间的一侧（环面在 YZ 平面、法线朝 x）—— 从屋里看是一圈干净的 C 形把手，
+     内侧只咬进杯壁 2cm、外侧探出 6cm，既不压在杯身上也不碰碟子 */
+  const hd = new THREE.Mesh(new THREE.TorusGeometry(.032, .010, 8, 16), mugM);
+  hd.position.set(-.16, TY + .012 + .0625, .1325); hd.rotation.y = Math.PI / 2; cocoaG.add(hd);
   // 可可液面：在杯口里面一点，略低于杯沿
   cyl(.066, .066, .008, 18, std({ color: 0x5b3a24, roughness: .32 }), -.16, TY + .012 + .121, .04, cocoaG);
   const [sc2, sx2] = cv(64, 64);
@@ -2801,12 +2805,13 @@ function spawnCrumbs(pos, n) {
 }
 
 /* ---- 热可可：勺子 + 波纹 ---- */
-const cocoaStir = group(-.16, .80, .04, cocoaG);
+/* 勺子斜搭在杯口：柄端高出杯沿 3cm、碗头正贴着可可液面（y≈.794），整周旋转过杯沿平面的半径只有 .033 < 杯内半径 .066，绝不穿杯壁、也不像插了根吸管 */
+const cocoaStir = group(-.16, .794, .04, cocoaG);
 {
-  const sp = cyl(.006, .006, .26, 6, M.brass, .045, .02, 0, cocoaStir);
-  sp.rotation.z = .34;
-  const head = box(.028, .006, .038, M.brass, .09, -.06, 0, cocoaStir);
-  head.rotation.z = .34;
+  const sp = cyl(.0045, .0045, .060, 6, M.brass, -.0576, .0177, 0, cocoaStir);
+  sp.rotation.z = -.421;
+  const head = box(.030, .008, .032, M.brass, -.018, 0, 0, cocoaStir);
+  head.rotation.z = -.421;
 }
 const COCOA_RINGS = [];
 for (let i = 0; i < 3; i++) {
@@ -3177,15 +3182,15 @@ function updateV20(dt, t) {
         r.rib.scale.setScalar(Math.max(.04, 1 - e1 * .62));
         r.rib.rotation.z = Math.sin(k1 * Math.PI) * .2;
         setRibOp(r, 1 - e1);
-        /* ② .25 ~ .75s：盒身下压回弹（easeOutBack）+ 盖子绕后缘铰链后掀 70° */
-        const k2 = clamp01((T - .25) / .5);
+        /* ② .25 ~ .65s：盒身下压回弹（easeOutBack）+ 盖子绕后缘铰链后掀 70° */
+        const k2 = clamp01((T - .25) / .4);
         const press = Math.sin(k2 * Math.PI);
         r.bodyG.position.y = -.026 * press;
         const p = k2 < .5 ? 2 * k2 * k2 : 1 - Math.pow(-2 * k2 + 2, 2) / 2;
         const back = p < .72 ? p / .72 : 1 + Math.sin((p - .72) / .28 * Math.PI) * .06;  // 落定前极轻的一次回弹
         r.lidG.rotation.x = -1.222 * back;              // -70°
-        /* ③ .75 ~ 1.2s：盒口暖金内发光 + 一小簇星屑 + 轻柔音效 */
-        const k3 = clamp01((T - .75) / .45);
+        /* ③ .55 ~ .95s：盒口暖金内发光 + 一小簇星屑 + 轻柔音效 */
+        const k3 = clamp01((T - .55) / .4);
         r.glow.material.opacity = .58 * k3;
         r.glowL.intensity = 2.6 * k3;
         if (k3 > 0 && !A.spark) {
@@ -3195,8 +3200,8 @@ function updateV20(dt, t) {
           warmFlash(wp.x, wp.y, wp.z, 4, .55);
           sPop(); sRustle();
         }
-        if (T >= .8 && !r.opened) finishGift2(r);
-        if (T >= 1.2) {
+        if (T >= .6 && !r.opened) finishGift2(r);
+        if (T >= 1.05) {
           r.anim = null;
           r.rib.visible = false;
           r.lidG.rotation.x = -1.222;
@@ -3243,7 +3248,10 @@ function updateV20(dt, t) {
   if (state.stir > 0) {
     state.stir -= dt;
     cocoaStir.rotation.y += dt * 7.2;
-    cocoaStir.position.y = .762 + Math.sin(t * 12) * .004;
+    cocoaStir.position.y = .794 + Math.sin(t * 12) * .005;
+  } else if (cocoaStir.position.y !== .794) {
+    cocoaStir.position.y += (.794 - cocoaStir.position.y) * Math.min(1, dt * 8);
+    if (Math.abs(cocoaStir.position.y - .794) < .0004) cocoaStir.position.y = .794;
   }
   /* 暖光脉冲 */
   for (let i = FX.warm.length - 1; i >= 0; i--) {
@@ -3257,10 +3265,10 @@ function updateV20(dt, t) {
   for (let i = FX.cards.length - 1; i >= 0; i--) {
     const c = FX.cards[i];
     c.t += dt;
-    const k = Math.min(1, c.t / .5);
+    const k = Math.min(1, c.t / .3);
     c.m.rotation.x = -Math.PI / 2 + easeIO(k) * Math.PI / 2 - .06;
     c.g.position.y += Math.sin(t * 1.6) * dt * .01;
-    c.g.scale.setScalar(.4 + .6 * easeIO(k));
+    c.g.scale.setScalar(.62 + .38 * easeIO(k));
     c.g.lookAt(camera.position);
     if (c.t > c.dur - .8) {
       c.g.position.y += dt * .5;
@@ -4250,6 +4258,7 @@ btour.addEventListener('click', () => {
   unlock();
   if (state.tour) { stopTour(); return; }
   state.tour = true; state.t = 0; fly = null;
+  if (!isDoorOpen) setDoor(true, true);   // 漫游路线要穿过门口，静默把门推开，别让镜头从关门里穿过去
   btour.classList.add('on'); btour.textContent = '停止漫游';
   document.querySelectorAll('#zones button').forEach(x => x.classList.remove('on'));
 });
@@ -4259,6 +4268,7 @@ benter.addEventListener('click', () => {
     state.tour = false;
     btour.classList.remove('on'); btour.textContent = '自动漫游';
     player.x = .5; player.z = 3.9; player.yaw = .12; player.pitch = -.02;
+    if (!isDoorOpen) setDoor(true, true);   // 一键进屋 = 把门推开，出去时不用再回头点门
     camera.position.set(player.x, EYE, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     if (!state.treeOn) doAction('tree', treeG);
@@ -5042,11 +5052,11 @@ function fireworkAt(x, y, z, color, scale = 1) {
     FW_SPARKS.push({
       sp, sc: sc0, t: 0, life: rnd(1.9, 2.8),
       v: new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e) * .85 + .2, Math.sin(e) * Math.sin(a))
-        .multiplyScalar(rnd(4.2, 7.6) * scale)
+        .multiplyScalar(rnd(4.6, 8.4) * scale)
     });
   }
   /* 单波 = 主爆点 + 次级星屑（略低、偏侧、更小） */
-  const sx = x + rnd(-4.5, 4.5), sy = y - rnd(1.6, 3.0), sz = z + rnd(-1.5, 1.5);
+  const sx = x + rnd(-6.5, 6.5) * scale, sy = y - rnd(1.8, 3.4) * scale, sz = z + rnd(-2.2, 2.2) * scale;
   const sec = new THREE.Sprite(new THREE.SpriteMaterial({
     map: FIRE_TEX, color: 0xfff0cf, transparent: true, opacity: .8,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
@@ -5070,16 +5080,27 @@ function runFinale() {
     buildFinaleText();
     LIT.mode = 0; LIT.t = 0;                 // 彩灯先拉回常亮，再用 boost 提亮
     // 不动相机、不锁视角：玩家就站在院子里，抬头即可看到屋顶与夜空
-    // 8 波错落：炸点全部在屋顶脊线（PEAK = 8.6）之上，且落在院子后方 / 侧后方，不会被屋檐挡住
+    // 18 波错落（本轮再 +5 波）：炸点全部在屋顶脊线（PEAK = 8.6）之上，横跨 x -36~30、z -10~-34 的院子后方、左右两侧与更远的夜空
     const sky = [
-      [-13, 18.8, -15, 0xffd08a, 1.15, 0],
-      [6, 20.4, -18, 0xff9b6a, 1.10, 300],
-      [16, 17.9, -13, 0x9fe8ff, 1.05, 620],
-      [-20, 19.4, -12, 0xffe6b0, 1.05, 940],
-      [-4, 22.6, -20, 0xff8fb0, 1.25, 1260],
-      [12, 21.2, -21, 0xa8ffd0, 1.15, 1620],
-      [-22, 18.4, -18, 0xffc06a, 1.05, 1980],
-      [0, 23.8, -22, 0xfff0c0, 1.35, 2380]
+      [-15, 19.2, -14, 0xffd08a, 1.15, 0],
+      [8, 21.0, -20, 0xff9b6a, 1.12, 260],
+      [20, 18.6, -12, 0x9fe8ff, 1.08, 500],
+      [-24, 20.0, -12, 0xffe6b0, 1.10, 740],
+      [-5, 23.6, -22, 0xff8fb0, 1.28, 980],
+      [16, 22.4, -25, 0xa8ffd0, 1.18, 1220],
+      [-27, 19.0, -19, 0xffc06a, 1.08, 1460],
+      [1, 25.8, -26, 0xfff0c0, 1.38, 1700],
+      [-30, 22.8, -25, 0x9fd8ff, 1.22, 1940],
+      [25, 20.6, -18, 0xffcf9a, 1.14, 2180],
+      [9, 27.2, -29, 0xffa8c8, 1.30, 2420],
+      [-17, 24.6, -27, 0xb6ffe0, 1.20, 2600],
+      [-2, 26.4, -17, 0xffe2b4, 1.42, 2840],
+      /* —— 本轮新增 5 波：范围推到 x -36~30、z -10~-34，高度 18.5~28.6 混排 —— */
+      [-34, 21.4, -31, 0xffb27a, 1.24, 3060],
+      [30, 23.0, -30, 0xa6e6ff, 1.26, 3260],
+      [-21, 28.2, -34, 0xfff2cc, 1.36, 3460],
+      [13, 19.4, -10, 0xff9ec2, 1.16, 3660],
+      [-8, 26.6, -33, 0xc8ffe6, 1.32, 3860]
     ];
     sky.forEach(s => setTimeout(() => {
       fireworkAt(s[0], s[1], s[2], s[3], s[4]);
@@ -5088,9 +5109,9 @@ function runFinale() {
     sky.forEach(s => fireworkRise(s[0], s[1], s[2], s[3], s[4], s[5] / 1000));
     finaleEl.classList.add('on');
     if (typeof sChime === 'function') sChime(true);
-    bubble('全屋的灯都亮起来了 —— 抬头看看夜空，圣诞快乐。', 5200);
+    bubble('全屋的灯都亮起来了 —— 抬头看看夜空，圣诞快乐。', 7600);
     clearTimeout(finaleTimer);
-    finaleTimer = setTimeout(endFinale, 5600);
+    finaleTimer = setTimeout(endFinale, 11200);
   } catch (err) {
     // 任何异常都不留死锁
     console.warn('[finale]', err);
@@ -5222,8 +5243,9 @@ function animate() {
   DOOR.k += dk * Math.min(1, dt * 4.4);
   if (Math.abs(dk) < .0015) DOOR.k = DOOR.target;
   const dAngle = DOOR.k * 1.535;
-  doorPivotL.rotation.y = -dAngle;
-  doorPivotR.rotation.y = dAngle;
+  /* 门扇向内开（朝室内 -z 方向扫）：门外就是门廊平台与台阶，向外摊开必然切穿平台 */
+  doorPivotL.rotation.y = dAngle;
+  doorPivotR.rotation.y = -dAngle;
 
   /* 门廊暖灯：开关门时一次极轻摆动 + 亮度回弹 */
   DOOR.swing = Math.max(0, DOOR.swing - dt * 1.1);
@@ -5472,6 +5494,15 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
           if (tt !== 'ahold') appleSetBite(tt === 'abite1' ? 1 : 2);
           appleStage = tt === 'ahold' ? 1 : (tt === 'abite1' ? 2 : 3);
           appleDbg();
+        } else if (tt === 'stir') {
+          // 自检：定格在「搅拌到一半」的勺子姿态
+          stirCocoa(); state.stir = 9; cocoaStir.rotation.y = .9;
+          document.body.dataset.test = 'stir ok';
+        } else if (tt === 'door') {
+          // 自检：把门定格成推开的状态（门外机位看门扇有没有切到门廊平台）
+          setDoor(true, true); DOOR.k = 1; DOOR.target = 1;
+          document.body.dataset.test = 'door open';
+          return;
         } else if (tt === 'giant') {
           // 自检：跳过集齐礼物，直接让院子里的大礼盒出现
           window.spawnGiantGift();
