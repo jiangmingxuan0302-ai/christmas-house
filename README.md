@@ -141,18 +141,19 @@
 ### 调试钩子
 - `?at=door|chair|gift|path|sky...` 机位不变；`?t=giant|finale` 自检不变；`document.body.dataset` 新增 `cam` / `dk`（门轴 k/target）/ `stand`（起身锚点）/ `door`（open|closed）。
 
-## v27 平安果 3 段状态机 + 音频单实例化
+## v27 平安果 4 段状态机（捧起来吃）+ 音频单实例化
 
-### 1) 桌上平安果（新增，位置 `dining` 局部 (1.02, -0.32)｜世界 ≈ (5.20, 0.918, 2.23)）
-- 之前版本桌上只有三只空盘、饼干盘和烛台，没有可点的苹果，本轮按你描述补上：红苹果 + 果柄 + 小叶，底面坐在桌布上（不悬空、不穿桌）。
-- 热区只有 `CylinderGeometry(.062, .062, .24)`，只包住苹果与果柄；离饼干盘 2.1m、离第三只盘子 0.64m，点苹果不会误触饼干盘/书本。
-- 独立状态机：`appleStage`（0|1|2）+ `isAppleBusy` 锁，每次点击第一句就是 `if (isAppleBusy) return;`。
-- 0 → 1：原地歪头弹性晃两下（`sin(t*17.5)*exp(-3.1t)` 衰减 + `easeOutBack` 手感）+ 铃音 `sAppleRing()` + 第 1 句纸条（2.5s）。
-- 1 → 2：换成缺一块的真实缺口球（球缺 81°楔形 + 果肉色内胆），挤压回弹 `appleSq` + 脆响 `sAppleBite()` + 暖金/淡粉星屑 + 第 2 句（3s）。
-- 2 → 冷却 → 0：平安夜小彩蛋 —— 暖金+淡粉双色星屑（2s）、短和弦钟声 `sPeaceBells()`（BGM 同时 duck 到 0.25，2s 后平滑恢复）、最后一张纸条（4.2s）；纸条淡出后金光一闪，苹果复原成完整红苹果、`appleStage = 0`、解锁。整段冷却 ≈ 4.4s。
-- 纸条 `#anote` 是独立浮层，`pointer-events: none`，不挡任何点击与视角；文案固定顺序 `APPLE_LINES[0..2]`，**没有随机函数**。
-- 不动相机、不动礼盒/信箱/大门/烟花任何一个状态机：`tapApple()` 里没有任何 `focusOn` / `flyTo` / `isFinalePlaying` 调用。
-- 调试：`?at=apple` 直达桌前机位；`document.body.dataset.apple` 记录 `0/1/2` 与是否上锁（带 `*` 表示 busy）。
+### 1) 平安果：门边小桌 + 第一人称捧起来吃（`appleTableG(-2.75, 0, 5.40)`｜`APPLE_HOME(-2.73, .885, 5.40)`）
+- 位置：靠大门的边桌（桌面 0.84×0.52，顶面 y=.775，桌上小碟顶面 .812），苹果底 .885 正好贴碟；`addCol(-2.75, 5.40, .88, .56)` 不挡 |x|<1.45 的门洞，也不碰信箱/雪人。
+- 热区只有 `CylinderGeometry(.085, .085, .26)`，只包住苹果本体与果柄；离饼干盘约 5.8m，点苹果不会误触饼干盘/书本。
+- 独立状态机：`appleStage`（0|1|2|3）+ `isAppleBusy` 锁，每次点击第一句就是 `if (isAppleBusy) return;`。
+- **全程不切镜头**：捧起只用 `appleG.quaternion.copy(camera.quaternion)` + 相机局部坐标 `APPLE_HOLD = (0.055, -0.105, -0.60)`、scale 1.0，苹果从门边桌 0.55s `easeOutCubic` 飞到镜头前下方偏中，玩家视角与玩家位置一律不动。
+- 0 → 1：捧到手里 + 轻晃一下 + 铃音 `sAppleRing()` + 第 1 句纸条（2.5s）。
+- 1 → 2（第一口）/ 2 → 3（第二口·最后一口）：咬痕不是切面，而是 `appleSculpt()` 对 72×52 细分球按「咬口夹角」径向 `smoothstep` 收口，得到圆润凹球面 + 果肉色渐变 + 贴皮处一层暗边；每口配 `appleSq` 挤压回弹、`sAppleBite()` 脆响、少量暖金/淡粉果屑。
+- 3 → 冷却 → 0：第 3 句纸条（4.2s）→ 苹果缩成一点化作星屑 + `warmFlash` + `sPeaceBells()`（BGM 同时 duck 到 0.25 两秒）→ 约 2.5s 冷却后金光一闪，苹果回到门边小桌复原（`appleStage = 0`、解锁）。
+- 纸条 `#anote` 是独立浮层（`top:13%`、`pointer-events: none`），不挡任何点击与视角；文案固定顺序 `APPLE_LINES[0..2]`，**没有随机函数**。
+- 不动相机、不动礼盒/信箱/大门/饼干/烟花任何一个状态机：`tapApple()` 里没有任何 `focusOn` / `flyTo` / `isFinalePlaying` 调用。
+- 调试：`?at=apple` 门边桌机位；`?t=apple` 自动点三次（120/2800/5900ms）；`?t=ahold|abite1|abite2` 定格捧持/第一口/第二口；`document.body.dataset.apple` 记录 `0/1/2/3` 与是否上锁（带 `*` 表示 busy）。
 
 ### 2) 音频收口成单实例（AudioManager）
 - **BGM 单实例互斥**：新增 `bgmBus`（每一轮播放开一条独立总线，接在 `musicGain` 前）。`startMusic()` 先 `openBgmBus()`（内部先 `closeBgmBus()`），`stopMusic()` / 切歌会 `closeBgmBus()` 把旧总线 0.08~0.14s 淡到 0 再断开 —— 旧曲已经排程到未来的音符随之静音，不会和新曲叠在一起。之前「切歌时上一首还在响」正是因为它只清了 `setTimeout`、没清已排程的振荡器。
