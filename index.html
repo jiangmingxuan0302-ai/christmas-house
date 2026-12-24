@@ -138,9 +138,9 @@ body.touch #hintline{display:none}
   box-shadow:0 26px 60px rgba(0,0,0,.62),inset 0 0 40px rgba(186,152,102,.2);
   font-family:"Kaiti SC","KaiTi","STKaiti","Songti SC",serif;font-size:14.5px;line-height:2}
 #note.on{opacity:1;transform:translate(-50%,0) rotate(-1.4deg)}
-/* 平安果专属小纸条：纯展示层，绝不拦截点击 */
-#anote{position:fixed;left:50%;bottom:24%;z-index:46;width:min(322px,78vw);
-  transform:translate(-50%,10px) rotate(-.9deg);opacity:0;pointer-events:none;
+/* 平安果专属小纸条：纯展示层，绝不拦截点击；放屏幕上方，避开捧在手里的苹果 */
+#anote{position:fixed;left:50%;top:13%;z-index:46;width:min(322px,78vw);
+  transform:translate(-50%,-8px) rotate(-.9deg);opacity:0;pointer-events:none;
   padding:18px 20px 19px;border-radius:2px;color:#43301d;
   background:linear-gradient(#fdf8ea,#f5ebd6);border:1px solid rgba(150,118,70,.22);
   box-shadow:0 22px 52px rgba(0,0,0,.55),inset 0 0 34px rgba(186,152,102,.18);
@@ -2531,56 +2531,109 @@ hot(cookieHit, '饼干 · 咬一口', 'cookie');
 let plateEmpty = false, plateEmptyT = 0;
 const COOKIE_COOL = 30; // 吃完后 30s 才允许重新摆一盘
 
-/* ---- 平安果（桌上右侧，避开饼干盘与烛台）----
-   3 段固定顺序：0 → 1（歪头晃两下）→ 2（咬一口）→ 冷却 → 复原回 0
-   独立状态机 appleStage / isAppleBusy，不碰相机、不碰其他系统 */
-const appleG = group(1.02, .918, -.32, dining);
+/* ---- 门边小桌 + 平安果（室内靠大门左侧，不挡门洞/信箱）----
+   第一人称吃法：0 →（捧到镜头前）1 →（第一口）2 →（第二口/最后一口，消散）
+   → 纸条淡出 + 2.5s 短冷却 → 金光一闪回到门边小桌（0）
+   全程不动相机、不碰礼盒/信箱/椅子/大门/饼干/音乐状态机 */
+const appleTableG = group(-2.75, 0, 5.40);
+{
+  box(.84, .05, .52, M.wood, 0, .775, 0, appleTableG);            // 桌面
+  box(.76, .07, .44, M.woodDark, 0, .715, 0, appleTableG);        // 围板
+  for (const sx of [-.35, .35]) for (const sz of [-.20, .20]) {
+    box(.05, .74, .05, M.wood, sx, .37, sz, appleTableG);         // 四条腿
+  }
+  // 桌面上的小碟子（承接苹果接触阴影，不参与互动）
+  cyl(.10, .095, .012, 18, std({ color: 0xf3ecdc, roughness: .3 }), .02, .806, .01, appleTableG);
+  shadowAll(appleTableG);
+}
+addCol(-2.75, 5.40, .88, .56);
+
+const APPLE_HOME = new THREE.Vector3(-2.73, .885, 5.40);
+const appleG = group(APPLE_HOME.x, APPLE_HOME.y, APPLE_HOME.z, scene);
+const APPLE_R = .079;
 const appleMats = {
-  skin: std({ color: 0xb63a30, roughness: .38, metalness: .02 }),
-  skinDark: std({ color: 0x992d26, roughness: .5 }),
-  flesh: std({ color: 0xf3e2bd, roughness: .78 }),
+  skinVC: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .52, metalness: .02 }),
   stem: std({ color: 0x5d3a1e, roughness: .85 }),
   leaf: std({ color: 0x4d6b34, roughness: .8 })
 };
-const APPLE_R = .079;
-function appleGeo(r, phiLen) {
-  const g = new THREE.SphereGeometry(r, 26, 18, 0, phiLen);
-  g.scale(1, .92, 1);
+/* 圆润咬痕：高细分球体按「咬口夹角」径向平滑收口（smoothstep），得到圆润凹陷 + 果肉渐变，不是平整切面 */
+const APPLE_SKIN_C = new THREE.Color(0xc2402f).convertSRGBToLinear();
+const APPLE_FLESH_C = new THREE.Color(0xdec79b).convertSRGBToLinear();
+const APPLE_FLESH_D = new THREE.Color(0xb89a6e).convertSRGBToLinear();
+function appleSculpt(r, bites) {
+  const g = new THREE.SphereGeometry(r, 72, 52);
+  const pos = g.attributes.position, n = pos.count;
+  const col = new Float32Array(n * 3);
+  const bs = (bites || []).map(b => ({ d: new THREE.Vector3(b[0], b[1], b[2]).normalize(), phi: b[3], depth: b[4] }));
+  const p = new THREE.Vector3(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(pos, i).normalize();
+    /* 苹果轮廓：上窄下圆、顶部果蒂处微凹 */
+    let rs = 1 - .17 * Math.pow(Math.max(0, p.y), 6.5) - .10 * Math.pow(Math.max(0, -p.y), 9);
+    let flesh = 0, rim = 0;
+    for (const b of bs) {
+      const ang = Math.acos(Math.min(1, Math.max(-1, p.dot(b.d))));
+      if (ang >= b.phi) continue;
+      const t = 1 - ang / b.phi;
+      const s = t * t * (3 - 2 * t);                       // smoothstep：咬口圆润、边缘无锯齿
+      rs *= 1 - b.depth * s;
+      const f = Math.min(1, Math.max(0, (t - .14) / .26)); // 咬口内侧才露果肉，边缘留一道皮
+      flesh = Math.max(flesh, f * f * (3 - 2 * f));
+      rim = Math.max(rim, Math.min(1, Math.max(0, (t - .04) / .30)));
+    }
+    const rr = r * rs;
+    pos.setXYZ(i, p.x * rr, p.y * rr * .93, p.z * rr);
+    /* 果皮：底部略深、顶缘略亮，加一层极轻的斑驳，避免整颗死红发塑料 */
+    c.copy(APPLE_SKIN_C).multiplyScalar(.84 + .26 * Math.min(1, Math.max(0, p.y * .55 + .55)));
+    c.multiplyScalar(1 + .05 * Math.sin(p.x * 23.7 + p.y * 17.3) * Math.sin(p.z * 19.1 + p.y * 11.7));
+    c.lerp(APPLE_FLESH_C, flesh);
+    if (flesh > 0) c.lerp(APPLE_FLESH_D, (1 - flesh) * .55); // 果肉贴皮处稍暗，做出咬口厚度
+    if (rim > 0 && flesh < 1) c.multiplyScalar(1 - .16 * rim * (1 - flesh));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
   return g;
 }
-const appleBody = new THREE.Mesh(appleGeo(APPLE_R, 6.283), appleMats.skin);
+const appleGeoWhole = appleSculpt(APPLE_R, []);
+const appleGeoBite1 = appleSculpt(APPLE_R, [[-.62, .40, .68, .56, .35]]);
+const appleGeoBite2 = appleSculpt(APPLE_R, [[-.62, .40, .68, .56, .35], [.60, .34, .72, .52, .32]]);
+const appleBody = new THREE.Mesh(appleGeoWhole, appleMats.skinVC);
 appleBody.castShadow = true; appleG.add(appleBody);
-/* 咬掉一块的版本：同一个球缺一个楔形，里面垫一层果肉色 */
-const BITE_PHI = 4.86;
-const appleBittenGeo = appleGeo(APPLE_R, BITE_PHI);
-const appleBiteBody = new THREE.Mesh(appleBittenGeo, appleMats.skin);
-appleBiteBody.castShadow = true; appleBiteBody.visible = false; appleG.add(appleBiteBody);
-const appleFlesh = new THREE.Mesh(appleGeo(APPLE_R * .95, BITE_PHI), appleMats.flesh);
-appleFlesh.visible = false; appleG.add(appleFlesh);
 /* 果柄 + 小叶 */
-const appleStem = cyl(.006, .0085, .055, 7, appleMats.stem, 0, APPLE_R * .9 + .022, 0, appleG);
+const appleStem = cyl(.006, .0085, .055, 7, appleMats.stem, 0, APPLE_R * .9 + .02, 0, appleG);
 appleStem.rotation.z = .12;
-const appleLeaf = new THREE.Mesh(new THREE.SphereGeometry(.026, 10, 7), appleMats.leaf);
-appleLeaf.scale.set(1.5, .28, .8);
-appleLeaf.position.set(.036, APPLE_R * .9 + .045, .006);
-appleLeaf.rotation.z = -.42;
+const appleLeaf = new THREE.Mesh(new THREE.SphereGeometry(.018, 10, 7), appleMats.leaf);
+appleLeaf.scale.set(1.35, .30, .75);
+appleLeaf.position.set(.016, APPLE_R * .9 + .052, .004);
+appleLeaf.rotation.set(.18, .32, -.62);
 appleLeaf.castShadow = true; appleG.add(appleLeaf);
-/* 热区：只包住苹果本体 + 果柄，半径远小于旁边盘子 */
-const appleHit = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .24, 10),
+/* 捧在手里时的一盏暖光（没捧起来时关掉） */
+const appleHoldLight = new THREE.PointLight(0xffd9b0, 0, 1.6, 2);
+appleHoldLight.position.set(.02, .24, .26);
+appleG.add(appleHoldLight);
+/* 热区：只包住苹果本体 + 果柄 */
+const appleHit = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .26, 12),
   new THREE.MeshBasicMaterial({ visible: false }));
 appleHit.position.y = .10;
 appleG.add(appleHit);
 PICK_FIRST.push(appleHit);
-hot(appleHit, '平安果 · 点一下', 'apple');
+hot(appleHit, '平安果 · 拿起来看看', 'apple');
 shadowAll(appleG);
-/* 状态机 */
+
+/* 状态机：0 → 1（捧到镜头前）→ 2（第一口）→ 3（第二口，消散）→ 冷却 → 0 */
 const APPLE_LINES = [
-  '偷偷挑了最红的一颗，先晃一晃听听铃铛响。',
+  '偷偷挑了最红的一颗，先凑近看看吧。',
   '咬一口双倍好运，烦恼全清零。',
-  '最后一口吃完啦，平安夜快乐。外面雪很大，但愿你今夜好梦，往后岁岁都有人惦记。'
+  '窗外在落雪，屋里有光 —— 平安夜快乐，今晚不许熬夜，要早点做个好梦'
 ];
-let appleStage = 0, isAppleBusy = false, appleWob = 0, appleWobT = 0, appleShakeDir = 1, appleSq = 0;
+const APPLE_HOLD = { pos: new THREE.Vector3(.055, -.105, -.60), scale: 1.0 };
+let appleStage = 0, isAppleBusy = false;
+let appleHeld = false, applePickT = 0, appleDissolve = 0, appleDissolveT = 0;
+let appleWob = 0, appleWobT = 0, appleShakeDir = 1, appleSq = 0;
 let appleBusyTimer = 0, appleNoteTimer = 0;
+const appleFrom = new THREE.Vector3();
+const _hp = new THREE.Vector3(), _hq = new THREE.Quaternion();
 const anoteEl = document.getElementById('anote');
 function appleDbg() { document.body.dataset.apple = appleStage + (isAppleBusy ? '*' : ''); }
 function appleNote(text, dur) {
@@ -2590,78 +2643,136 @@ function appleNote(text, dur) {
   clearTimeout(appleNoteTimer);
   appleNoteTimer = setTimeout(() => anoteEl.classList.remove('on'), dur);
 }
-function appleBiteVisual(on) {
-  appleBody.visible = !on;
-  appleBiteBody.visible = on;
-  appleFlesh.visible = on;
-  appleG.rotation.y = on ? Math.PI + .15 : 0;   // 咬口转向桌前常用观察角度
+function appleSetBite(n) {
+  appleBody.geometry = n === 0 ? appleGeoWhole : (n === 1 ? appleGeoBite1 : appleGeoBite2);
+}
+function appleToHold() {
+  appleFrom.copy(appleG.position);
+  appleHeld = true; applePickT = 0; appleDissolve = 0; appleDissolveT = 0;
+  appleG.visible = true;
+  appleHoldLight.intensity = .45;
+}
+function appleHome() {
+  appleHeld = false; applePickT = 0; appleDissolve = 0; appleDissolveT = 0;
+  appleG.visible = true;
+  appleHoldLight.intensity = 0;
+  appleSetBite(0);
+  appleG.position.copy(APPLE_HOME);
+  appleG.quaternion.identity();
+  appleG.rotation.z = 0;
   appleG.scale.setScalar(1);
+  appleBody.rotation.y = 0;
   appleSq = 0;
 }
 function tapApple() {
   if (isAppleBusy) return;
   if (!actx) unlock();
+  clearTimeout(appleBusyTimer);
   const wp = new THREE.Vector3();
   appleG.getWorldPosition(wp);
-  clearTimeout(appleBusyTimer);
   if (appleStage === 0) {
-    /* 0 → 1：原地歪头弹性晃两下 + 铃音 + 第 1 句 */
+    /* 0 → 1：从门边小桌飞到镜头前下方，晃一下 + 铃音 + 第 1 句 */
     isAppleBusy = true;
+    appleToHold();
     appleWob = 1; appleWobT = 0; appleShakeDir = 1;
     sAppleRing();
     appleNote(APPLE_LINES[0], 2500);
-    burst(wp.x, wp.y + .12, wp.z, 8, 0xffe0b0, .5, .5, .8);
+    burst(wp.x, wp.y + .10, wp.z, 7, 0xffe0b0, .45, .45, .7);
     appleBusyTimer = setTimeout(() => { appleStage = 1; isAppleBusy = false; appleDbg(); }, 2560);
   } else if (appleStage === 1) {
-    /* 1 → 2：轻轻咬一口（缺口 + 缩放反馈 + 脆响 + 少量星屑） */
+    /* 1 → 2：第一口（圆润缺口 + 弹性回弹 + 脆响 + 少量果屑星屑） */
     isAppleBusy = true;
-    appleBiteVisual(true);
+    appleSetBite(1);
     appleSq = 1;
     sAppleBite();
-    appleNote(APPLE_LINES[1], 3000);
-    burst(wp.x, wp.y + .10, wp.z, 14, 0xffd9a8, .7, .55, 1.0);
-    burst(wp.x, wp.y + .10, wp.z, 8, 0xffc2cf, .55, .45, .9);
-    appleBusyTimer = setTimeout(() => { appleStage = 2; isAppleBusy = false; appleDbg(); }, 3060);
+    appleNote(APPLE_LINES[1], 2800);
+    burst(wp.x, wp.y + .09, wp.z, 12, 0xffd9a8, .55, .4, .85);
+    burst(wp.x, wp.y + .09, wp.z, 7, 0xffc2cf, .45, .35, .8);
+    appleBusyTimer = setTimeout(() => { appleStage = 2; isAppleBusy = false; appleDbg(); }, 2900);
   } else {
-    /* 2 → 冷却 → 0：平安夜小彩蛋，纸条 4s 后金光一闪复原 */
+    /* 2 → 3：最后一口 → 温柔化作星屑消散 + 平安夜纸条 */
     isAppleBusy = true;
-    sPeaceBells();
-    duckBgm(2.0);
+    appleSetBite(2);
+    appleSq = 1;
+    sAppleBite();
     appleNote(APPLE_LINES[2], 4200);
-    burst(wp.x, wp.y + .12, wp.z, 26, 0xffe3b4, 1.0, .8, 2.0);
-    burst(wp.x, wp.y + .12, wp.z, 18, 0xffcedd, .9, .8, 2.0);
-    warmFlash(wp.x, wp.y + .18, wp.z, 4.5, .9);
+    burst(wp.x, wp.y + .10, wp.z, 14, 0xffd9a8, .55, .4, .85);
+    setTimeout(() => {
+      /* 0.52s 后开始消散：一圈暖光星屑 */
+      if (appleStage !== 3) return;
+      const q = new THREE.Vector3();
+      appleG.getWorldPosition(q);
+      for (let i = 0; i < 3; i++) {
+        setTimeout(() => burst(q.x, q.y, q.z, 18, i === 1 ? 0xffcedd : 0xffe3b4, 1.1, .55, 1.8), i * 130);
+      }
+      warmFlash(q.x, q.y, q.z, 3.6, 1.0);
+      sPeaceBells();
+      duckBgm(2.0);
+      appleDissolve = 1; appleDissolveT = 0;
+    }, 520);
+    appleStage = 3; appleDbg();
+    /* 纸条淡出（4.2s）+ 2.5s 短冷却 → 金光一闪回门边小桌 */
     appleBusyTimer = setTimeout(() => {
-      /* 金光一闪 → 复原为完整红苹果 */
-      warmFlash(wp.x, wp.y + .16, wp.z, 7.5, .55);
-      burst(wp.x, wp.y + .14, wp.z, 20, 0xfff0cd, 1.1, .9, .9);
-      appleBiteVisual(false);
-      appleWob = .8; appleWobT = 0; appleShakeDir = -1;
+      warmFlash(APPLE_HOME.x, APPLE_HOME.y + .12, APPLE_HOME.z, 7.0, .6);
+      burst(APPLE_HOME.x, APPLE_HOME.y + .06, APPLE_HOME.z, 20, 0xfff0cd, 1.0, .8, .9);
+      appleHome();
+      appleWob = .85; appleWobT = 0; appleShakeDir = -1;
       appleStage = 0;
       isAppleBusy = false;
       appleDbg();
-    }, 4400);
+    }, 520 + 4200 + 2500);
   }
   appleDbg();
 }
-/* 苹果微动：歪头弹性晃两下 + 咬下时的挤压回弹，全部 delta 驱动 */
+/* 苹果微动：镜头前稳稳跟随 + 歪头弹性晃两下 + 咬下挤压回弹（全部 delta 驱动） */
 function updateApple(dt) {
+  if (appleHeld) {
+    _hp.copy(APPLE_HOLD.pos).applyQuaternion(camera.quaternion).add(camera.position);
+    if (applePickT < 1) {
+      applePickT = Math.min(1, applePickT + dt / .55);
+      const k = 1 - Math.pow(1 - applePickT, 3);
+      appleG.position.lerpVectors(appleFrom, _hp, k);
+    } else {
+      appleG.position.copy(_hp);
+    }
+    appleG.quaternion.copy(camera.quaternion);
+  } else if (appleWob <= 0 && appleDissolve <= 0) {
+    appleG.position.copy(APPLE_HOME);
+  }
+  /* 咬合挤压回弹 */
+  let sx = 1, sy = 1, sz = 1;
   if (appleSq > 0) {
     appleSq = Math.max(0, appleSq - dt * 3.4);
-    appleG.scale.set(1 - .10 * appleSq, 1 - .17 * appleSq, 1 - .10 * appleSq);
+    sx = 1 - .10 * appleSq; sy = 1 - .17 * appleSq; sz = 1 - .10 * appleSq;
   }
+  /* 歪头弹性晃动 */
+  let wobZ = 0, wobY = 0;
   if (appleWob > 0) {
     appleWobT += dt;
     const k = Math.min(1, appleWobT / .9);
     const env = 1 - k;
     const spring = Math.sin(appleWobT * 17.5) * Math.exp(-appleWobT * 3.1);
-    appleG.rotation.z = appleShakeDir * spring * .42 * env;
-    appleG.position.y = .918 + Math.abs(spring) * .012 * env;
-    if (k >= 1) {
-      appleG.rotation.z = 0;
-      appleG.position.y = .918;
-      appleWob = 0;
-    }
+    wobZ = appleShakeDir * spring * .42 * env;
+    wobY = Math.abs(spring) * .012 * env;
+    if (k >= 1) { appleWob = 0; wobZ = 0; wobY = 0; }
+  }
+  /* 消散：缩成一点 + 慢转 */
+  let ds = 1;
+  if (appleDissolve > 0) {
+    appleDissolveT += dt;
+    const k = Math.min(1, appleDissolveT / .45);
+    ds = 1 - k;
+    appleBody.rotation.y += dt * 2.6;
+    if (k >= 1 && appleG.visible) appleG.visible = false;
+  }
+  const base = appleHeld ? APPLE_HOLD.scale : 1;
+  appleG.scale.set(base * sx * ds, base * sy * ds, base * sz * ds);
+  if (appleHeld) {
+    appleG.rotateZ(wobZ);
+    appleG.position.y += wobY;
+  } else if (appleDissolve <= 0) {
+    appleG.rotation.z = wobZ;
+    appleG.position.y = APPLE_HOME.y + wobY;
   }
 }
 
@@ -5321,7 +5432,7 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
     fence: [9.5, 26.5, -.06, .06],
     moon: [0, 19.3, -.535, .2],
     plate: [3.10, 3.42, -.55, -.72],
-    apple: [3.62, 4.02, -.73, -.30],
+    apple: [0.20, 4.30, 1.93, -.25],
   };
   if (ats[at]) {
     state.tour = false;
@@ -5352,6 +5463,15 @@ camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
           cycleLights(); cycleLights();
         } else if (tt === 'music') {
           bootMusic();
+        } else if (tt === 'apple') {
+          // 自检：按 0 → 1 → 2 → 3 → 复原 的节奏自动点三次平安果
+          [120, 2800, 5900].forEach(ms => setTimeout(() => { try { tapApple(); } catch (e) { } }, ms));
+        } else if (tt === 'ahold' || tt === 'abite1' || tt === 'abite2') {
+          // 自检：直接跳到「捧在手里」的定格，便于看造型与咬痕
+          tapApple(); applePickT = 1; isAppleBusy = false;
+          if (tt !== 'ahold') appleSetBite(tt === 'abite1' ? 1 : 2);
+          appleStage = tt === 'ahold' ? 1 : (tt === 'abite1' ? 2 : 3);
+          appleDbg();
         } else if (tt === 'giant') {
           // 自检：跳过集齐礼物，直接让院子里的大礼盒出现
           window.spawnGiantGift();
